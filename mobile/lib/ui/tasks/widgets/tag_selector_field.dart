@@ -174,77 +174,101 @@ class _TagSelectorFieldState extends State<TagSelectorField> {
 
   Widget _buildMobilePickerTrigger(BuildContext context) {
     final isArabic = context.isArabic;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        FieldLabel(label: isArabic ? 'الوسوم' : 'TAGS'),
-        _buildSelectedChips(),
-        Material(
-          color: Colors.transparent,
-          child: InkWell(
-            key: const ValueKey('tag_selector_mobile_trigger'),
-            borderRadius: BorderRadius.circular(12),
-            onTap: () {
-              TaskTagPickerSheet.show(
-                context: context,
-                existingTags: widget.existingTags,
-                selectedTags: widget.selectedTags,
-                onToggleTag: widget.onToggleTag,
-                onAddTag: (tag) {
-                  if (widget.onAddTag != null) {
-                    widget.onAddTag!(tag);
-                  } else {
-                    widget.controller.text = tag;
-                    widget.onAddCurrentTag();
-                  }
-                },
-              );
+    final hasTags = widget.selectedTags.isNotEmpty;
+    final String buttonLabel;
+    if (!hasTags) {
+      buttonLabel = isArabic ? 'الوسوم' : 'Tags';
+    } else if (widget.selectedTags.length == 1) {
+      buttonLabel = '@${widget.selectedTags.first}';
+    } else {
+      buttonLabel =
+          '@${widget.selectedTags.first} +${widget.selectedTags.length - 1}';
+    }
+
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        key: const ValueKey('tag_selector_mobile_trigger'),
+        borderRadius: BorderRadius.circular(12),
+        onTap: () {
+          TaskTagPickerSheet.show(
+            context: context,
+            existingTags: widget.existingTags,
+            selectedTags: widget.selectedTags,
+            onToggleTag: widget.onToggleTag,
+            onAddTag: (tag) {
+              if (widget.onAddTag != null) {
+                widget.onAddTag!(tag);
+              } else {
+                widget.controller.text = tag;
+                widget.onAddCurrentTag();
+              }
             },
-            child: Container(
-              constraints: const BoxConstraints(minHeight: 48),
-              padding: const EdgeInsetsDirectional.only(start: 14, end: 14),
-              decoration: BoxDecoration(
-                color: AxisColors.surfaceHigh.withValues(alpha: 0.5),
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(
-                  color: widget.selectedTags.isNotEmpty
-                      ? AxisColors.primary.withValues(alpha: 0.5)
-                      : AxisColors.borderSubtle,
-                  width: 1.0,
-                ),
-              ),
-              child: Row(
-                children: [
-                  const Icon(
-                    Icons.label_outline_rounded,
-                    size: 18,
-                    color: AxisColors.primary,
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text(
-                      isArabic
-                          ? 'اختر أو اكتب اسم الوسم...'
-                          : 'Select or write tag name...',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: AxisColors.textDim,
-                        fontSize: 13,
-                      ),
-                    ),
-                  ),
-                  const Icon(
-                    Icons.keyboard_arrow_down_rounded,
-                    color: AxisColors.textDim,
-                    size: 20,
-                  ),
-                ],
-              ),
+          );
+        },
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 160),
+          constraints: const BoxConstraints(minHeight: 48),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          decoration: BoxDecoration(
+            color: hasTags
+                ? AxisColors.primary.withValues(alpha: 0.18)
+                : AxisColors.surfaceHigh.withValues(alpha: 0.6),
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(
+              color: hasTags ? AxisColors.primary : AxisColors.borderSubtle,
+              width: hasTags ? 1.4 : 1.0,
             ),
           ),
+          child: Row(
+            children: [
+              Icon(
+                Icons.label_outline_rounded,
+                size: 17,
+                color: hasTags ? AxisColors.primarySoft : AxisColors.primary,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  buttonLabel,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        color: hasTags
+                            ? AxisColors.textHigh
+                            : AxisColors.textMuted,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                      ),
+                ),
+              ),
+              if (hasTags)
+                GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () {
+                    for (final tag in List<String>.from(widget.selectedTags)) {
+                      widget.onToggleTag(tag);
+                    }
+                  },
+                  child: const Padding(
+                    padding: EdgeInsets.all(2),
+                    child: Icon(
+                      Icons.close_rounded,
+                      size: 16,
+                      color: AxisColors.textMuted,
+                    ),
+                  ),
+                )
+              else
+                const Icon(
+                  Icons.unfold_more_rounded,
+                  color: AxisColors.textDim,
+                  size: 17,
+                ),
+            ],
+          ),
         ),
-      ],
+      ),
     );
   }
 

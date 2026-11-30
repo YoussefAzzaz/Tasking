@@ -653,8 +653,6 @@ class _CreateTaskSheetState extends State<CreateTaskSheet> {
       }),
       onPickDuration: _pickDuration,
       onClearDuration: () => setState(() => _estimateMin = 15),
-      onSelectEstimateMin: (min) =>
-          setState(() => _estimateMin = (min > 0) ? min : 15),
       selectedTime: _selectedTime,
       onPickTime: _pickTime,
       onClearTime: () => setState(() => _selectedTime = null),
@@ -982,9 +980,13 @@ class _CreateTaskSheetState extends State<CreateTaskSheet> {
                           const SizedBox(height: 18),
                           _buildRecurrenceField(context),
                           const SizedBox(height: 18),
-                          _buildProjectField(context),
-                          const SizedBox(height: 18),
-                          _buildTagField(context),
+                          Row(
+                            children: [
+                              Expanded(child: _buildProjectField(context)),
+                              const SizedBox(width: 10),
+                              Expanded(child: _buildTagField(context)),
+                            ],
+                          ),
                           const SizedBox(height: 28),
                           _buildSubmitButton(context),
                         ],

@@ -46,16 +46,16 @@ class UpdateLogModal extends StatelessWidget {
         titleAr: 'نموذج المهام، التكرار المحدود، التقويم والأذان (v1.3.5)',
         items: [
           _UpdateItem(
-            titleEn: 'Live Project & Tag Search + Keyboard-Safe Mobile Pickers',
-            titleAr: 'بحث فوري للمشاريع والوسوم وقوائم اختيار لا يغطيها الكيبورد',
-            descEn: 'Fixed real-time project and tag search filtering in the task form, and introduced keyboard-aware mobile picker sheets so options stay unobstructed above the soft keyboard.',
-            descAr: 'إصلاح البحث الفوري في حقلي المشاريع والوسوم أثناء الكتابة، وإضافة قوائم اختيار مخصصة للجوال تبقى خياراتها ظاهرة بالكامل فوق لوحة المفاتيح.',
+            titleEn: 'Live Project & Tag Search + Side-by-Side Mobile Picker Buttons',
+            titleAr: 'بحث فوري للمشاريع والوسوم وأزرار اختيار متجاورة للجوال',
+            descEn: 'Fixed real-time project and tag search filtering in the task form, replaced mobile project/tag text fields with side-by-side picker buttons that update to show your selection, and added keyboard-safe picker sheets so options never hide behind the keyboard.',
+            descAr: 'إصلاح البحث الفوري للمشاريع والوسوم، تحويل حقلي المشروع والوسوم في الجوال إلى زرين متجاورين يعرضان خيارك المختار، مع قوائم اختيار تبقى ظاهرة بالكامل فوق لوحة المفاتيح.',
           ),
           _UpdateItem(
-            titleEn: 'Redesigned Due Time Picker & Streamlined Schedule Row',
-            titleAr: 'منتقي وقت استحقاق مطور وتصميم أنظف لجدولة المهام',
-            descEn: 'Moved Due Time right beside Due Date, removed redundant Today/Tomorrow/In 3 Days chips, replaced the clock dial with a robust AXIS time picker (steppers, AM/PM, ±15m nudges, quarter-hour snaps, and quick time slots), and wrapped duration presets cleanly.',
-            descAr: 'وضع وقت الاستحقاق بجانب تاريخ الاستحقاق وإزالة اختصارات التاريخ المكررة، مع منتقي وقت دقيق (أزرار ساعة/دقيقة، ص/م، تعديل ±15 د، وأوقات سريعة) وترتيب أوضح لخيارات المدة.',
+            titleEn: 'Redesigned Due Time Picker & Clean Task Duration Selector',
+            titleAr: 'منتقي وقت استحقاق مطور ومحدد مدة أنظف للمهام',
+            descEn: 'Moved Due Time right beside Due Date, removed redundant Today/Tomorrow/In 3 Days chips and inline duration preset clutter, and added a robust AXIS time picker (steppers, AM/PM, ±15m nudges, quarter-hour snaps, and quick time slots).',
+            descAr: 'وضع وقت الاستحقاق بجانب تاريخ الاستحقاق وإزالة اختصارات التاريخ وأزرار المدة المكررة من النموذج، مع منتقي وقت دقيق (أزرار ساعة/دقيقة، ص/م، تعديل ±15 د، وأوقات سريعة).',
           ),
           _UpdateItem(
             titleEn: 'Daily & Bounded Weekly Repeating Tasks (Start & End Dates)',

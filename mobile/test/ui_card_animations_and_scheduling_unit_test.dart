@@ -223,25 +223,37 @@ void main() {
       expect(find.text('Tomorrow'), findsNothing);
       expect(find.text('In 3 Days'), findsNothing);
 
-      // Duration section displays Micro badge, default 15 min, and preset chips
+      // Duration section displays Micro badge and default 15 min without inline 5m/10m/15m/25m preset chips
       expect(find.text('TASK DURATION'), findsOneWidget);
       expect(find.text('Micro'), findsOneWidget);
       expect(find.text('15 min'), findsOneWidget);
-      expect(find.text('15m'), findsOneWidget);
-      expect(find.text('30m'), findsOneWidget);
+      expect(find.text('5m'), findsNothing);
+      expect(find.text('10m'), findsNothing);
+      expect(find.text('15m'), findsNothing);
+      expect(find.text('25m'), findsNothing);
+      expect(find.text('30m'), findsNothing);
       expect(find.byIcon(Icons.bolt_rounded), findsWidgets);
 
-      // Tapping 30m preset switches badge to Focus and updates readout to 30 min
-      await tester.ensureVisible(find.text('30m'));
+      // Opening TaskDurationPickerSheet and selecting 30m switches badge to Focus
+      final durationBtn = find.byKey(const ValueKey('task_duration_custom_button'));
+      await tester.ensureVisible(durationBtn);
+      await tester.tap(durationBtn);
+      await tester.pumpAndSettle();
+
       await tester.tap(find.text('30m'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Apply 30m Timer'));
       await tester.pumpAndSettle();
 
       expect(find.text('30 min'), findsOneWidget);
       expect(find.text('Focus'), findsOneWidget);
 
-      // Tapping 15m preset switches back to Micro
-      await tester.ensureVisible(find.text('15m'));
+      // Re-opening and selecting 15m switches back to Micro
+      await tester.tap(durationBtn);
+      await tester.pumpAndSettle();
       await tester.tap(find.text('15m'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Apply 15m Timer'));
       await tester.pumpAndSettle();
 
       expect(find.text('15 min'), findsOneWidget);

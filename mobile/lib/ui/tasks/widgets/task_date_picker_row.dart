@@ -13,7 +13,6 @@ class TaskDatePickerRow extends StatelessWidget {
     required this.onClearDate,
     required this.onPickDuration,
     required this.onClearDuration,
-    required this.onSelectEstimateMin,
     this.selectedTime,
     this.onPickTime,
     this.onClearTime,
@@ -25,7 +24,6 @@ class TaskDatePickerRow extends StatelessWidget {
   final VoidCallback onClearDate;
   final VoidCallback onPickDuration;
   final VoidCallback onClearDuration;
-  final ValueChanged<int> onSelectEstimateMin;
   final TimeOfDay? selectedTime;
   final VoidCallback? onPickTime;
   final VoidCallback? onClearTime;
@@ -68,184 +66,101 @@ class TaskDatePickerRow extends StatelessWidget {
         ),
         const SizedBox(height: 16),
 
-        // Row 2: Task Duration header + responsive preset selector
-        Row(
-          children: [
-            Expanded(
-              child: Row(
-                children: [
-                  Flexible(
-                    child: Text(
-                      isArabic ? 'مدة المهمة' : 'TASK DURATION',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                            color: AxisColors.textMuted,
-                            fontWeight: FontWeight.bold,
-                            letterSpacing: 1.2,
-                          ),
-                    ),
-                  ),
-                  const SizedBox(width: 6),
-                  Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                    decoration: BoxDecoration(
-                      color: (isMicro
-                              ? AxisColors.secondary
-                              : AxisColors.primary)
-                          .withValues(alpha: 0.16),
-                      borderRadius: BorderRadius.circular(6),
-                      border: Border.all(
-                        color: (isMicro
-                                ? AxisColors.secondary
-                                : AxisColors.primary)
-                            .withValues(alpha: 0.4),
-                      ),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        if (isMicro) ...[
-                          const Icon(
-                            Icons.bolt_rounded,
-                            size: 11,
-                            color: AxisColors.secondary,
-                          ),
-                          const SizedBox(width: 2),
-                        ],
-                        Text(
-                          isMicro
-                              ? (isArabic ? 'مصغرة' : 'Micro')
-                              : (isArabic ? 'تركيز' : 'Focus'),
-                          style: TextStyle(
-                            fontSize: 10.5,
-                            fontWeight: FontWeight.w600,
-                            color: isMicro
-                                ? AxisColors.secondarySoft
-                                : AxisColors.primarySoft,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
+        // Row 2: Task Duration selector field (opens TaskDurationPickerSheet)
+        FieldLabel(label: isArabic ? 'مدة المهمة' : 'TASK DURATION'),
+        InkWell(
+          key: const ValueKey('task_duration_custom_button'),
+          onTap: onPickDuration,
+          borderRadius: BorderRadius.circular(12),
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 48),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            decoration: BoxDecoration(
+              color: AxisColors.surfaceHigh.withValues(alpha: 0.5),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(
+                color: (isMicro ? AxisColors.secondary : AxisColors.primary)
+                    .withValues(alpha: 0.5),
               ),
             ),
-            const SizedBox(width: 8),
-            InkWell(
-              key: const ValueKey('task_duration_custom_button'),
-              onTap: onPickDuration,
-              borderRadius: BorderRadius.circular(8),
-              child: Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                decoration: BoxDecoration(
-                  color: AxisColors.surfaceHigh.withValues(alpha: 0.5),
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(
-                    color: (isMicro ? AxisColors.secondary : AxisColors.primary)
-                        .withValues(alpha: 0.45),
+            child: Row(
+              children: [
+                Icon(
+                  isMicro ? Icons.bolt_rounded : Icons.timer_outlined,
+                  size: 18,
+                  color: isMicro ? AxisColors.secondary : AxisColors.primary,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    isArabic ? '$activeMinutes دقيقة' : '$activeMinutes min',
+                    style: const TextStyle(
+                      color: AxisColors.textHigh,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                    ),
+                    overflow: TextOverflow.ellipsis,
                   ),
                 ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      isMicro ? Icons.bolt_rounded : Icons.timer_outlined,
-                      size: 14,
-                      color:
-                          isMicro ? AxisColors.secondary : AxisColors.primary,
-                    ),
-                    const SizedBox(width: 5),
-                    Text(
-                      isArabic ? '$activeMinutes دقيقة' : '$activeMinutes min',
-                      style: const TextStyle(
-                        color: AxisColors.textHigh,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    const SizedBox(width: 5),
-                    const Icon(
-                      Icons.tune_rounded,
-                      size: 13,
-                      color: AxisColors.textMuted,
-                    ),
-                    if (activeMinutes != 15) ...[
-                      const SizedBox(width: 4),
-                      GestureDetector(
-                        onTap: onClearDuration,
-                        child: const Icon(
-                          Icons.close_rounded,
-                          size: 14,
-                          color: AxisColors.textDim,
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 8),
-        Wrap(
-          spacing: 6,
-          runSpacing: 6,
-          children: [
-            for (final min in [5, 10, 15, 25, 30, 45, 60, 90, 120])
-              InkWell(
-                key: ValueKey('duration_preset_$min'),
-                onTap: () => onSelectEstimateMin(min),
-                borderRadius: BorderRadius.circular(8),
-                child: Container(
+                Container(
                   padding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                      const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                   decoration: BoxDecoration(
-                    color: activeMinutes == min
-                        ? (min <= 15
-                            ? AxisColors.secondary.withValues(alpha: 0.25)
-                            : AxisColors.primary.withValues(alpha: 0.25))
-                        : AxisColors.surfaceHigh.withValues(alpha: 0.4),
-                    borderRadius: BorderRadius.circular(8),
+                    color: (isMicro ? AxisColors.secondary : AxisColors.primary)
+                        .withValues(alpha: 0.16),
+                    borderRadius: BorderRadius.circular(6),
                     border: Border.all(
-                      color: activeMinutes == min
-                          ? (min <= 15
-                              ? AxisColors.secondary
-                              : AxisColors.primary)
-                          : AxisColors.borderSubtle,
-                      width: activeMinutes == min ? 1.5 : 1.0,
+                      color:
+                          (isMicro ? AxisColors.secondary : AxisColors.primary)
+                              .withValues(alpha: 0.4),
                     ),
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      if (min <= 15) ...[
+                      if (isMicro) ...[
                         const Icon(
                           Icons.bolt_rounded,
-                          size: 12,
+                          size: 11,
                           color: AxisColors.secondary,
                         ),
                         const SizedBox(width: 2),
                       ],
                       Text(
-                        isArabic ? '$min د' : '${min}m',
+                        isMicro
+                            ? (isArabic ? 'مصغرة' : 'Micro')
+                            : (isArabic ? 'تركيز' : 'Focus'),
                         style: TextStyle(
-                          fontSize: 11.5,
-                          fontWeight: activeMinutes == min
-                              ? FontWeight.bold
-                              : FontWeight.w500,
-                          color: activeMinutes == min
-                              ? AxisColors.textHigh
-                              : AxisColors.textMuted,
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w600,
+                          color: isMicro
+                              ? AxisColors.secondarySoft
+                              : AxisColors.primarySoft,
                         ),
                       ),
                     ],
                   ),
                 ),
-              ),
-          ],
+                const SizedBox(width: 8),
+                if (activeMinutes != 15) ...[
+                  GestureDetector(
+                    onTap: onClearDuration,
+                    child: const Icon(
+                      Icons.close_rounded,
+                      size: 16,
+                      color: AxisColors.textDim,
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                ],
+                const Icon(
+                  Icons.tune_rounded,
+                  size: 16,
+                  color: AxisColors.textMuted,
+                ),
+              ],
+            ),
+          ),
         ),
       ],
     );

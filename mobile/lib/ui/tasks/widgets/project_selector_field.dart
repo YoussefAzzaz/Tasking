@@ -174,85 +174,78 @@ class _ProjectSelectorFieldState extends State<ProjectSelectorField> {
         : widget.controller.text.trim();
     final hasValue = displayText.isNotEmpty;
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        FieldLabel(label: isArabic ? 'المشروع' : 'PROJECT'),
-        Material(
-          color: Colors.transparent,
-          child: InkWell(
-            key: const ValueKey('project_selector_mobile_trigger'),
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        key: const ValueKey('project_selector_mobile_trigger'),
+        borderRadius: BorderRadius.circular(12),
+        onTap: () {
+          TaskProjectPickerSheet.show(
+            context: context,
+            existingProjects: widget.existingProjects,
+            selectedProject: widget.selectedProject,
+            onSelectProject: widget.onSelectProject,
+          );
+        },
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 160),
+          constraints: const BoxConstraints(minHeight: 48),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          decoration: BoxDecoration(
+            color: hasValue
+                ? AxisColors.secondary.withValues(alpha: 0.16)
+                : AxisColors.surfaceHigh.withValues(alpha: 0.6),
             borderRadius: BorderRadius.circular(12),
-            onTap: () {
-              TaskProjectPickerSheet.show(
-                context: context,
-                existingProjects: widget.existingProjects,
-                selectedProject: widget.selectedProject,
-                onSelectProject: widget.onSelectProject,
-              );
-            },
-            child: Container(
-              constraints: const BoxConstraints(minHeight: 48),
-              padding: const EdgeInsetsDirectional.only(start: 14, end: 4),
-              decoration: BoxDecoration(
-                color: AxisColors.surfaceHigh.withValues(alpha: 0.5),
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(
-                  color: hasValue
-                      ? AxisColors.secondary.withValues(alpha: 0.6)
-                      : AxisColors.borderSubtle,
-                  width: 1.0,
-                ),
-              ),
-              child: Row(
-                children: [
-                  const Icon(
-                    Icons.folder_open_rounded,
-                    size: 18,
-                    color: AxisColors.secondary,
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text(
-                      hasValue
-                          ? displayText
-                          : (isArabic
-                              ? 'اختر أو اكتب اسم المشروع...'
-                              : 'Select or write project name...'),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                            color: hasValue
-                                ? AxisColors.textHigh
-                                : AxisColors.textDim,
-                            fontSize: hasValue ? null : 13,
-                          ),
-                    ),
-                  ),
-                  if (hasValue)
-                    IconButton(
-                      tooltip: isArabic ? 'مسح المشروع' : 'Clear project',
-                      icon: const Icon(
-                        Icons.close_rounded,
-                        size: 16,
-                        color: AxisColors.textDim,
-                      ),
-                      onPressed: widget.onClear,
-                    ),
-                  const Padding(
-                    padding: EdgeInsetsDirectional.only(end: 10),
-                    child: Icon(
-                      Icons.keyboard_arrow_down_rounded,
-                      color: AxisColors.textDim,
-                      size: 20,
-                    ),
-                  ),
-                ],
-              ),
+            border: Border.all(
+              color: hasValue ? AxisColors.secondary : AxisColors.borderSubtle,
+              width: hasValue ? 1.4 : 1.0,
             ),
           ),
+          child: Row(
+            children: [
+              Icon(
+                Icons.folder_open_rounded,
+                size: 17,
+                color: hasValue ? AxisColors.secondarySoft : AxisColors.secondary,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  hasValue ? displayText : (isArabic ? 'المشروع' : 'Project'),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        color: hasValue
+                            ? AxisColors.textHigh
+                            : AxisColors.textMuted,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                      ),
+                ),
+              ),
+              if (hasValue)
+                GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: widget.onClear,
+                  child: const Padding(
+                    padding: EdgeInsets.all(2),
+                    child: Icon(
+                      Icons.close_rounded,
+                      size: 16,
+                      color: AxisColors.textMuted,
+                    ),
+                  ),
+                )
+              else
+                const Icon(
+                  Icons.unfold_more_rounded,
+                  color: AxisColors.textDim,
+                  size: 17,
+                ),
+            ],
+          ),
         ),
-      ],
+      ),
     );
   }
 

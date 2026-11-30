@@ -75,14 +75,12 @@ void main() {
         ),
       );
 
-      // Check micro presets: 5m, 10m, 15m (none should contain ⚡ emoji in text)
-      for (final text in ['5m', '10m', '15m']) {
-        expect(find.text(text), findsOneWidget);
-        expect(find.text('⚡ $text'), findsNothing);
-        expect(find.text('$text ⚡'), findsNothing);
-      }
-
-      // Bolt icons should be present for micro slots (5, 10, 15)
+      // Inline duration preset chips (5m, 10m, 15m, 25m) are removed; clean duration selector shows 15 min with bolt icon and no emoji
+      expect(find.text('15 min'), findsOneWidget);
+      expect(find.text('5m'), findsNothing);
+      expect(find.text('10m'), findsNothing);
+      expect(find.text('25m'), findsNothing);
+      expect(find.text('⚡ 15m'), findsNothing);
       expect(find.byIcon(Icons.bolt_rounded), findsWidgets);
     });
 

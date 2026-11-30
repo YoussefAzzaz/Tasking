@@ -399,10 +399,14 @@ void main() {
       expect(find.byKey(const ValueKey('recurrence_mode_once')), findsOneWidget);
       expect(find.byKey(const ValueKey('recurrence_mode_weekly')), findsOneWidget);
 
-      // Select 90m duration preset
-      final preset90 = find.byKey(const ValueKey('duration_preset_90'));
-      await tester.ensureVisible(preset90);
-      await tester.tap(preset90);
+      // Select 90m duration via TaskDurationPickerSheet
+      final durationBtn = find.byKey(const ValueKey('task_duration_custom_button'));
+      await tester.ensureVisible(durationBtn);
+      await tester.tap(durationBtn);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('90m'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Apply 90m Timer'));
       await tester.pumpAndSettle();
       expect(find.text('90 min'), findsOneWidget);
 

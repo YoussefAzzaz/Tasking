@@ -418,6 +418,63 @@ void main() {
       expect(find.text('@release'), findsOneWidget);
     });
 
+    testWidgets('Mobile CreateTaskSheet displays Project and Tags as side-by-side buttons whose text updates on selection',
+        (tester) async {
+      await tester.binding.setSurfaceSize(const Size(390, 844));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      await tester.pumpWidget(
+        _wrapTestApp(
+          CreateTaskSheet(
+            isDesktop: false,
+            onTaskCreated: () {},
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final projectBtn =
+          find.byKey(const ValueKey('project_selector_mobile_trigger'));
+      final tagBtn =
+          find.byKey(const ValueKey('tag_selector_mobile_trigger'));
+      await tester.ensureVisible(projectBtn);
+      await tester.pumpAndSettle();
+
+      // Side-by-side horizontal alignment with crisp button labels
+      final projRect = tester.getRect(projectBtn);
+      final tagRect = tester.getRect(tagBtn);
+      expect((projRect.top - tagRect.top).abs(), lessThan(2.0));
+      expect(tagRect.left, greaterThan(projRect.right));
+      expect(find.text('Project'), findsOneWidget);
+      expect(find.text('Tags'), findsOneWidget);
+
+      // Select a newly typed project -> Project button text updates to selection
+      await tester.tap(projectBtn);
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const ValueKey('project_picker_search_field')),
+        'Semester Fall',
+      );
+      await tester.pump();
+      await tester.tap(find.text('Create project "Semester Fall"'));
+      await tester.pumpAndSettle();
+      expect(find.text('Semester Fall'), findsOneWidget);
+
+      // Add a tag -> Tags button text updates to @study
+      await tester.tap(tagBtn);
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const ValueKey('tag_picker_search_field')),
+        'study',
+      );
+      await tester.pump();
+      await tester.tap(find.text('Add tag "@study"'));
+      await tester.pump();
+      await tester.tap(find.text('Done'));
+      await tester.pumpAndSettle();
+      expect(find.text('@study'), findsOneWidget);
+    });
+
     testWidgets('Mobile CreateTaskSheet opens keyboard-safe project and tag pickers in Arabic RTL',
         (tester) async {
       await tester.binding.setSurfaceSize(const Size(390, 780));
