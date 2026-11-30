@@ -244,129 +244,155 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(DesktopLayout.panelPadding),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          // 7.2 Page Header
-          _buildHeader(),
-          const SizedBox(height: DesktopLayout.sectionSpacing),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        // Root cause: hardcoding the 2-column profile split squeezed the
+        // Achievements and identity cards below 300px on shrunk windows.
+        final useSingleColumn = constraints.maxWidth < 960;
 
-          // Main 2-Column Split
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
+        final leftCards = Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            OperatorIdentityCard(
+              nameController: _nameController,
+              callsignController: _callsignController,
+              avatarUrlController: _avatarUrlController,
+              isUploadingAvatar: _isUploadingAvatar,
+              onPickAvatar: _pickDesktopAvatar,
+              onRemoveAvatar: _removeDesktopAvatar,
+            ),
+            const SizedBox(height: DesktopLayout.sectionSpacing),
+            const DesktopLanguageCard(),
+            const SizedBox(height: DesktopLayout.sectionSpacing),
+            const DesktopReadingCard(),
+            const SizedBox(height: DesktopLayout.sectionSpacing),
+            const DesktopMasteryBadgesCard(),
+          ],
+        );
+
+        final rightCards = Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            DesktopNoteCategoriesCard(
+              newNoteCatController: _newNoteCatController,
+              selectedNoteCatColor: _selectedNoteCatColor,
+              palette: _palette,
+              onColorSelected: (hex) =>
+                  setState(() => _selectedNoteCatColor = hex),
+              onAddNoteCategory: _handleAddNoteCategory,
+            ),
+            const SizedBox(height: DesktopLayout.sectionSpacing),
+            DesktopHabitCategoriesCard(
+              newHabitCatController: _newHabitCatController,
+              selectedHabitCatColor: _selectedHabitCatColor,
+              palette: _palette,
+              onColorSelected: (hex) =>
+                  setState(() => _selectedHabitCatColor = hex),
+              onAddHabitCategory: _handleAddHabitCategory,
+            ),
+            const SizedBox(height: DesktopLayout.sectionSpacing),
+            DesktopTaskTagsCard(
+              newTagController: _newTagController,
+              onAddTag: _handleAddTag,
+            ),
+            const SizedBox(height: DesktopLayout.sectionSpacing),
+            const DesktopUpdateCard(),
+          ],
+        );
+
+        return SingleChildScrollView(
+          padding: const EdgeInsets.all(DesktopLayout.panelPadding),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Expanded(
-                flex: 5,
-                child: Column(
+              _buildHeader(compact: constraints.maxWidth < 640),
+              const SizedBox(height: DesktopLayout.sectionSpacing),
+              if (useSingleColumn) ...[
+                leftCards,
+                const SizedBox(height: DesktopLayout.sectionSpacing),
+                rightCards,
+              ] else
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    OperatorIdentityCard(
-                      nameController: _nameController,
-                      callsignController: _callsignController,
-                      avatarUrlController: _avatarUrlController,
-                      isUploadingAvatar: _isUploadingAvatar,
-                      onPickAvatar: _pickDesktopAvatar,
-                      onRemoveAvatar: _removeDesktopAvatar,
-                    ),
-                    const SizedBox(height: DesktopLayout.sectionSpacing),
-                    const DesktopLanguageCard(),
-                    const SizedBox(height: DesktopLayout.sectionSpacing),
-                    const DesktopReadingCard(),
-                    const SizedBox(height: DesktopLayout.sectionSpacing),
-                    const DesktopMasteryBadgesCard(),
+                    Expanded(flex: 5, child: leftCards),
+                    const SizedBox(width: DesktopLayout.sectionSpacing),
+                    Expanded(flex: 6, child: rightCards),
                   ],
                 ),
-              ),
-              const SizedBox(width: DesktopLayout.sectionSpacing),
-              Expanded(
-                flex: 6,
-                child: Column(
-                  children: [
-                    DesktopNoteCategoriesCard(
-                      newNoteCatController: _newNoteCatController,
-                      selectedNoteCatColor: _selectedNoteCatColor,
-                      palette: _palette,
-                      onColorSelected: (hex) => setState(() => _selectedNoteCatColor = hex),
-                      onAddNoteCategory: _handleAddNoteCategory,
-                    ),
-                    const SizedBox(height: DesktopLayout.sectionSpacing),
-                    DesktopHabitCategoriesCard(
-                      newHabitCatController: _newHabitCatController,
-                      selectedHabitCatColor: _selectedHabitCatColor,
-                      palette: _palette,
-                      onColorSelected: (hex) => setState(() => _selectedHabitCatColor = hex),
-                      onAddHabitCategory: _handleAddHabitCategory,
-                    ),
-                    const SizedBox(height: DesktopLayout.sectionSpacing),
-                    DesktopTaskTagsCard(
-                      newTagController: _newTagController,
-                      onAddTag: _handleAddTag,
-                    ),
-                    const SizedBox(height: DesktopLayout.sectionSpacing),
-                    const DesktopUpdateCard(),
-                  ],
-                ),
-              ),
             ],
           ),
-        ],
-      ),
+        );
+      },
     );
   }
 
-  Widget _buildHeader() {
+  Widget _buildHeader({required bool compact}) {
     final l10n = AppLocalizations.of(context);
     final isAr = l10n.isArabic;
+
+    final titleColumn = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          isAr ? 'الإعدادات / ملف المشغل' : 'SETTINGS / OPERATOR PROFILE',
+          style: AxisFonts.spaceGrotesk(
+            fontSize: 10,
+            fontWeight: FontWeight.w700,
+            letterSpacing: 1.0,
+            color: AxisColors.secondary,
+          ),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          isAr ? 'الحساب والتخصيص' : 'Account & Customization',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: AxisFonts.spaceGrotesk(
+            fontSize: 24,
+            fontWeight: FontWeight.w700,
+            color: AxisColors.textHigh,
+          ),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          isAr
+              ? 'إدارة بيانات المشغل، مزامنة قاعدة البيانات، وتصنيفات العناصر'
+              : 'Manage operator credentials, database synchronization, and entity labels',
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: AxisFonts.getFont('Geist',
+              fontSize: 13, color: AxisColors.textMuted),
+        ),
+      ],
+    );
+
+    final saveButton = AccentButton(
+      label: isAr ? 'حفظ التغييرات' : 'Save Changes',
+      icon: Icons.save_rounded,
+      isLoading: _isSaving,
+      onPressed: _handleSaveProfile,
+    );
+
+    if (compact) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          titleColumn,
+          const SizedBox(height: 12),
+          saveButton,
+        ],
+      );
+    }
 
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       crossAxisAlignment: CrossAxisAlignment.end,
       children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                isAr ? 'الإعدادات / ملف المشغل' : 'SETTINGS / OPERATOR PROFILE',
-                style: AxisFonts.spaceGrotesk(
-                  fontSize: 10,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: 1.0,
-                  color: AxisColors.secondary,
-                ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                isAr ? 'الحساب والتخصيص' : 'Account & Customization',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: AxisFonts.spaceGrotesk(
-                  fontSize: 24,
-                  fontWeight: FontWeight.w700,
-                  color: AxisColors.textHigh,
-                ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                isAr
-                    ? 'إدارة بيانات المشغل، مزامنة قاعدة البيانات، وتصنيفات العناصر'
-                    : 'Manage operator credentials, database synchronization, and entity labels',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: AxisFonts.getFont('Geist', fontSize: 13, color: AxisColors.textMuted),
-              ),
-            ],
-          ),
-        ),
+        Expanded(child: titleColumn),
         const SizedBox(width: 16),
-        AccentButton(
-          label: isAr ? 'حفظ التغييرات' : 'Save Changes',
-          icon: Icons.save_rounded,
-          isLoading: _isSaving,
-          onPressed: _handleSaveProfile,
-        ),
+        saveButton,
       ],
     );
   }

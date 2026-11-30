@@ -80,6 +80,7 @@ class _CreateTaskSheetState extends State<CreateTaskSheet> {
   TimeOfDay? _selectedTime;
   int _estimateMin = 15;
   TaskRepeatMode _repeatMode = TaskRepeatMode.once;
+  bool _isRepeatExpanded = false;
   Set<int> _weeklyDays = {};
   DateTime? _recurrenceEndDate;
   String? _otherRecurrenceRule;
@@ -132,6 +133,7 @@ class _CreateTaskSheetState extends State<CreateTaskSheet> {
           ? t.estimateMin!
           : 15;
       if (t.recurrenceRule != null && t.recurrenceRule!.trim().isNotEmpty) {
+        _isRepeatExpanded = true;
         if (RecurrenceEngine.isWeeklyRule(t.recurrenceRule)) {
           _repeatMode = TaskRepeatMode.weekly;
           _weeklyDays = RecurrenceEngine.parseWeeklyDays(
@@ -640,7 +642,34 @@ class _CreateTaskSheetState extends State<CreateTaskSheet> {
     );
   }
 
+  String _repeatButtonLabel(BuildContext context) {
+    final isAr = context.isArabic;
+    if (_repeatMode == TaskRepeatMode.daily) {
+      return isAr ? 'يومياً' : 'Daily';
+    }
+    if (_repeatMode == TaskRepeatMode.weekly) {
+      if (_weeklyDays.isEmpty) return isAr ? 'أسبوعياً' : 'Weekly';
+      final sorted = _weeklyDays.toList()..sort();
+      final labels = sorted
+          .map((d) => RecurrenceEngine.weekdayShortLabel(d, isArabic: isAr))
+          .join(isAr ? '، ' : ', ');
+      return isAr ? 'كل $labels' : labels;
+    }
+    if (_otherRecurrenceRule != null && _otherRecurrenceRule!.trim().isNotEmpty) {
+      return RecurrenceEngine.formatHumanReadable(
+        _otherRecurrenceRule,
+        isArabic: isAr,
+      );
+    }
+    return isAr ? 'مرة واحدة' : 'One-time';
+  }
+
   Widget _buildDatePickerRow(BuildContext context) {
+    final hasOtherRule = _repeatMode == TaskRepeatMode.once &&
+        _otherRecurrenceRule != null &&
+        _otherRecurrenceRule!.trim().isNotEmpty;
+    final isRepeatActive = _repeatMode != TaskRepeatMode.once || hasOtherRule;
+
     return TaskDatePickerRow(
       selectedDate: _selectedDate,
       estimateMin: _estimateMin,
@@ -650,17 +679,25 @@ class _CreateTaskSheetState extends State<CreateTaskSheet> {
         _selectedTime = null;
         _repeatMode = TaskRepeatMode.once;
         _recurrenceEndDate = null;
+        _isRepeatExpanded = false;
       }),
       onPickDuration: _pickDuration,
       onClearDuration: () => setState(() => _estimateMin = 15),
       selectedTime: _selectedTime,
       onPickTime: _pickTime,
       onClearTime: () => setState(() => _selectedTime = null),
+      repeatSummaryLabel: _repeatButtonLabel(context),
+      isRepeatActive: isRepeatActive,
+      isRepeatExpanded: _isRepeatExpanded,
+      onToggleRepeatExpanded: () =>
+          setState(() => _isRepeatExpanded = !_isRepeatExpanded),
+      repeatPanel: _buildRecurrenceField(context),
     );
   }
 
   Widget _buildRecurrenceField(BuildContext context) {
     return TaskRecurrenceSelector(
+      showHeader: false,
       repeatMode: _repeatMode,
       selectedWeekdays: _weeklyDays,
       onRepeatModeChanged: _handleRepeatModeChanged,
@@ -677,6 +714,16 @@ class _CreateTaskSheetState extends State<CreateTaskSheet> {
     );
   }
 
+  Widget _buildProjectAndTagsRow(BuildContext context) {
+    return Row(
+      children: [
+        Expanded(child: _buildProjectField(context)),
+        const SizedBox(width: 8),
+        Expanded(child: _buildTagField(context)),
+      ],
+    );
+  }
+
   Widget _buildProjectField(BuildContext context) {
     return ProjectSelectorField(
       controller: _projectController,
@@ -684,7 +731,8 @@ class _CreateTaskSheetState extends State<CreateTaskSheet> {
       selectedProject: _selectedProject,
       existingProjects: _existingProjects,
       isOpen: _showProjectDropdown,
-      usePickerSheet: !widget.isDesktop,
+      usePickerSheet: true,
+      isDesktop: widget.isDesktop,
       onOpenChanged: (open) {
         setState(() {
           _showProjectDropdown = open;
@@ -722,7 +770,8 @@ class _CreateTaskSheetState extends State<CreateTaskSheet> {
       selectedTags: _selectedTags,
       existingTags: _existingTags,
       isOpen: _showTagDropdown,
-      usePickerSheet: !widget.isDesktop,
+      usePickerSheet: true,
+      isDesktop: widget.isDesktop,
       onOpenChanged: (open) {
         setState(() {
           _showTagDropdown = open;
@@ -763,15 +812,11 @@ class _CreateTaskSheetState extends State<CreateTaskSheet> {
           _buildTaskNameField(context),
           const SizedBox(height: 18),
           _buildPriorityField(context),
-          const SizedBox(height: 18),
+          const SizedBox(height: 16),
           _buildDatePickerRow(context),
-          const SizedBox(height: 18),
-          _buildRecurrenceField(context),
-          const SizedBox(height: 18),
-          _buildProjectField(context),
-          const SizedBox(height: 18),
-          _buildTagField(context),
-          const SizedBox(height: 28),
+          const SizedBox(height: 16),
+          _buildProjectAndTagsRow(context),
+          const SizedBox(height: 24),
           _buildSubmitButton(context),
         ],
       ),
@@ -821,15 +866,11 @@ class _CreateTaskSheetState extends State<CreateTaskSheet> {
                 ),
                 const SizedBox(height: 18),
                 _buildPriorityField(context),
-                const SizedBox(height: 18),
+                const SizedBox(height: 16),
                 _buildDatePickerRow(context),
-                const SizedBox(height: 18),
-                _buildRecurrenceField(context),
-                const SizedBox(height: 18),
-                _buildProjectField(context),
-                const SizedBox(height: 18),
-                _buildTagField(context),
-                const SizedBox(height: 28),
+                const SizedBox(height: 16),
+                _buildProjectAndTagsRow(context),
+                const SizedBox(height: 24),
                 _buildSubmitButton(context),
               ],
             ),
@@ -975,19 +1016,11 @@ class _CreateTaskSheetState extends State<CreateTaskSheet> {
                           const SizedBox(height: 18),
 
                           _buildPriorityField(context),
-                          const SizedBox(height: 18),
+                          const SizedBox(height: 16),
                           _buildDatePickerRow(context),
-                          const SizedBox(height: 18),
-                          _buildRecurrenceField(context),
-                          const SizedBox(height: 18),
-                          Row(
-                            children: [
-                              Expanded(child: _buildProjectField(context)),
-                              const SizedBox(width: 10),
-                              Expanded(child: _buildTagField(context)),
-                            ],
-                          ),
-                          const SizedBox(height: 28),
+                          const SizedBox(height: 16),
+                          _buildProjectAndTagsRow(context),
+                          const SizedBox(height: 24),
                           _buildSubmitButton(context),
                         ],
                       ),

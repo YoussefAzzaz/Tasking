@@ -48,36 +48,41 @@ class JournalMarkdownEditorPane extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 8,
+            runSpacing: 6,
             children: [
-              Flexible(
-                child: Text(
-                  isAr ? 'محرر ماركداون' : 'MARKDOWN EDITOR',
-                  overflow: TextOverflow.ellipsis,
-                  style: AxisFonts.spaceGrotesk(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 0.8,
-                    color: AxisColors.secondary,
-                  ),
+              Text(
+                isAr ? 'محرر ماركداون' : 'MARKDOWN EDITOR',
+                overflow: TextOverflow.ellipsis,
+                style: AxisFonts.spaceGrotesk(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 0.8,
+                  color: AxisColors.secondary,
                 ),
               ),
-              const SizedBox(width: 8),
-              if (selectedNote != null && !isCreating) ...[
-                TelemetryChip(
-                  label: isAr ? 'حفظ تلقائي' : 'AUTO-SAVED',
-                  color: AxisColors.tertiary,
-                  padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-                ),
-                const SizedBox(width: 8),
-              ],
-              AccentButton(
-                label: isAr
-                    ? (activeTab == 'journal' ? 'حفظ اليومية' : 'حفظ الملاحظة')
-                    : (activeTab == 'journal' ? 'Save Journal' : 'Save Note'),
-                icon: Icons.save_rounded,
-                onPressed: onSaveEditor,
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (selectedNote != null && !isCreating) ...[
+                    TelemetryChip(
+                      label: isAr ? 'حفظ تلقائي' : 'AUTO-SAVED',
+                      color: AxisColors.tertiary,
+                      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                    ),
+                    const SizedBox(width: 8),
+                  ],
+                  AccentButton(
+                    label: isAr
+                        ? (activeTab == 'journal' ? 'حفظ اليومية' : 'حفظ الملاحظة')
+                        : (activeTab == 'journal' ? 'Save Journal' : 'Save Note'),
+                    icon: Icons.save_rounded,
+                    onPressed: onSaveEditor,
+                  ),
+                ],
               ),
             ],
           ),

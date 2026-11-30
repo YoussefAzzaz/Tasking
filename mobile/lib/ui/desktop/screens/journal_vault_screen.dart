@@ -12,12 +12,14 @@ import 'journal/journal_vault_header.dart';
 import 'journal/journal_vault_navigator_pane.dart';
 import 'journal/journal_markdown_editor_pane.dart';
 import 'journal/journal_live_preview_pane.dart';
+import 'journal/journal_pane_switcher.dart';
 
 export 'journal/journal_deck_streak_calendar.dart';
 export 'journal/journal_vault_header.dart';
 export 'journal/journal_vault_navigator_pane.dart';
 export 'journal/journal_markdown_editor_pane.dart';
 export 'journal/journal_live_preview_pane.dart';
+export 'journal/journal_pane_switcher.dart';
 
 /// Journal & Vault Screen (Tab 4) — 3-column Markdown knowledge base, note categories, and personal vault.
 class JournalVaultScreen extends StatefulWidget {
@@ -39,6 +41,8 @@ class _JournalVaultScreenState extends State<JournalVaultScreen> {
   String _activeTab = 'notes'; // 'notes' or 'journal'
   String _selectedCategoryFilter = 'All';
   String _searchQuery = '';
+  JournalPaneView _compactPane = JournalPaneView.vault;
+  bool _mediumShowPreview = false;
   Timer? _debounceTimer;
   Timer? _titleDebounceTimer;
 
@@ -62,6 +66,8 @@ class _JournalVaultScreenState extends State<JournalVaultScreen> {
       _selectedNote = note;
       _editorController.text = note.bodyMd;
       _titleController.text = note.title;
+      _compactPane = JournalPaneView.editor;
+      _mediumShowPreview = false;
     });
   }
 
@@ -148,8 +154,10 @@ class _JournalVaultScreenState extends State<JournalVaultScreen> {
         final now = DateTime.now();
         final dateHeading = '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
         _titleController.text = 'Daily Reflection • $dateHeading';
-        _editorController.text = '# Daily Review • $dateHeading\n\n### ⚡ Focus & Accomplishments\n- What was the main victory today?\n- Key deliverables executed\n\n### 💡 Insights & Energy\n- What energized me?\n- Blockers resolved\n\n### 🎯 Tomorrow Priorities\n- [ ] Top priority 1\n- [ ] Top priority 2\n';
+        _editorController.text = '# Daily Review • $dateHeading\n\n### Focus & Accomplishments\n- What was the main victory today?\n- Key deliverables executed\n\n### Insights & Energy\n- What energized me?\n- Blockers resolved\n\n### Tomorrow Priorities\n- [ ] Top priority 1\n- [ ] Top priority 2\n';
       }
+      _compactPane = JournalPaneView.editor;
+      _mediumShowPreview = false;
     });
   }
 
@@ -287,16 +295,65 @@ class _JournalVaultScreenState extends State<JournalVaultScreen> {
     }
   }
 
+  Widget _buildNavigatorPane() {
+    return JournalVaultNavigatorPane(
+      activeTab: _activeTab,
+      selectedCategoryFilter: _selectedCategoryFilter,
+      searchQuery: _searchQuery,
+      searchController: _searchController,
+      vaultScrollController: _vaultScrollController,
+      selectedNote: _selectedNote,
+      onSwitchTab: _switchTab,
+      onSelectCategoryFilter: (cat) =>
+          setState(() => _selectedCategoryFilter = cat),
+      onSearchChanged: (val) => setState(() => _searchQuery = val),
+      onSelectNote: _selectNote,
+      onStartNewEntry: (cat) => _handleStartNewEntry(category: cat),
+    );
+  }
+
+  Widget _buildEditorPane() {
+    return JournalMarkdownEditorPane(
+      selectedNote: _selectedNote,
+      isCreating: _isCreating,
+      activeTab: _activeTab,
+      creatingCategory: _creatingCategory,
+      titleController: _titleController,
+      editorController: _editorController,
+      editorFocusNode: _editorFocusNode,
+      onTitleChanged: _onTitleChanged,
+      onEditorChanged: _onEditorChanged,
+      onSaveEditor: _handleSaveEditor,
+      onUpdateCategory: _handleUpdateCategory,
+      onCreatingCategoryChanged: (cat) =>
+          setState(() => _creatingCategory = cat),
+    );
+  }
+
+  Widget _buildPreviewPane() {
+    return JournalLivePreviewPane(
+      editorText: _editorController.text,
+      selectedNote: _selectedNote,
+      onMarkdownChanged: (newMd) {
+        _editorController.text = newMd;
+        _onEditorChanged(newMd);
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
+        final isCompact = constraints.maxWidth < 720;
+        final pad = isCompact ? 14.0 : DesktopLayout.panelPadding;
+        final gap = isCompact ? 12.0 : DesktopLayout.sectionSpacing;
+
         final content = Padding(
-          padding: const EdgeInsets.all(DesktopLayout.panelPadding),
+          padding: EdgeInsets.all(pad),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // 6.2 Page Header
               JournalVaultHeader(
                 selectedNote: _selectedNote,
                 isCreating: _isCreating,
@@ -310,60 +367,17 @@ class _JournalVaultScreenState extends State<JournalVaultScreen> {
                     ? () => ShareTaskSheet.showForNote(context, _selectedNote!)
                     : null,
               ),
-              const SizedBox(height: DesktopLayout.sectionSpacing),
-
-              // 6.1 3-Column Split: Navigator (3) | Editor (4) | Preview (4)
+              SizedBox(height: gap),
               Expanded(
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Expanded(
-                      flex: 3,
-                      child: JournalVaultNavigatorPane(
-                        activeTab: _activeTab,
-                        selectedCategoryFilter: _selectedCategoryFilter,
-                        searchQuery: _searchQuery,
-                        searchController: _searchController,
-                        vaultScrollController: _vaultScrollController,
-                        selectedNote: _selectedNote,
-                        onSwitchTab: _switchTab,
-                        onSelectCategoryFilter: (cat) => setState(() => _selectedCategoryFilter = cat),
-                        onSearchChanged: (val) => setState(() => _searchQuery = val),
-                        onSelectNote: _selectNote,
-                        onStartNewEntry: (cat) => _handleStartNewEntry(category: cat),
-                      ),
-                    ),
-                    const SizedBox(width: DesktopLayout.sectionSpacing),
-                    Expanded(
-                      flex: 4,
-                      child: JournalMarkdownEditorPane(
-                        selectedNote: _selectedNote,
-                        isCreating: _isCreating,
-                        activeTab: _activeTab,
-                        creatingCategory: _creatingCategory,
-                        titleController: _titleController,
-                        editorController: _editorController,
-                        editorFocusNode: _editorFocusNode,
-                        onTitleChanged: _onTitleChanged,
-                        onEditorChanged: _onEditorChanged,
-                        onSaveEditor: _handleSaveEditor,
-                        onUpdateCategory: _handleUpdateCategory,
-                        onCreatingCategoryChanged: (cat) => setState(() => _creatingCategory = cat),
-                      ),
-                    ),
-                    const SizedBox(width: DesktopLayout.sectionSpacing),
-                    Expanded(
-                      flex: 4,
-                      child: JournalLivePreviewPane(
-                        editorText: _editorController.text,
-                        selectedNote: _selectedNote,
-                        onMarkdownChanged: (newMd) {
-                          _editorController.text = newMd;
-                          _onEditorChanged(newMd);
-                        },
-                      ),
-                    ),
-                  ],
+                child: JournalResponsiveWorkspace(
+                  maxWidth: constraints.maxWidth,
+                  compactPane: _compactPane,
+                  mediumShowPreview: _mediumShowPreview,
+                  onCompactPaneSelected: (p) => setState(() => _compactPane = p),
+                  onMediumShowPreviewChanged: (v) => setState(() => _mediumShowPreview = v),
+                  navigatorBuilder: (_) => _buildNavigatorPane(),
+                  editorBuilder: (_) => _buildEditorPane(),
+                  previewBuilder: (_) => _buildPreviewPane(),
                 ),
               ),
             ],
@@ -371,15 +385,8 @@ class _JournalVaultScreenState extends State<JournalVaultScreen> {
         );
 
         if (!constraints.hasBoundedHeight || constraints.maxHeight < 620) {
-          return SingleChildScrollView(
-            scrollDirection: Axis.vertical,
-            child: SizedBox(
-              height: 620,
-              child: content,
-            ),
-          );
+          return SingleChildScrollView(child: SizedBox(height: 620, child: content));
         }
-
         return content;
       },
     );

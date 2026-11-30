@@ -54,66 +54,100 @@ class _PrayerHabitsScreenState extends State<PrayerHabitsScreen> {
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
+        // Root cause: keeping Prayers and Habits side-by-side below 900px width
+        // squeezed both panels into narrow columns and cramped habit names.
+        final useSingleColumn = constraints.maxWidth < 900;
+        final isShortViewport =
+            !constraints.hasBoundedHeight || constraints.maxHeight < 640;
+
+        final header = Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    AppLocalizations.of(context).isArabic
+                        ? 'الصلوات والعادات'
+                        : 'Prayer & Habits',
+                    style: AxisFonts.spaceGrotesk(
+                      fontSize: 24,
+                      fontWeight: FontWeight.w700,
+                      color: AxisColors.textHigh,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    AppLocalizations.of(context).isArabic
+                        ? 'متابعة مواقيت الصلوات اليومية وتناسق العادات الشخصية'
+                        : 'Track daily prayer times and personal habit consistency',
+                    style: AxisFonts.getFont(
+                      'Geist',
+                      fontSize: 13,
+                      color: AxisColors.textMuted,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 12),
+            DesktopLiveClock(
+              builder: (context, now) {
+                return Text(
+                  DateFormat('HH:mm:ss').format(now),
+                  style: AxisFonts.spaceGrotesk(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                    color: AxisColors.textHigh,
+                  ),
+                );
+              },
+            ),
+          ],
+        );
+
+        if (useSingleColumn) {
+          return SingleChildScrollView(
+            padding: const EdgeInsets.all(DesktopLayout.panelPadding),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                header,
+                const SizedBox(height: DesktopLayout.sectionSpacing),
+                const PrayerHabitsStatsRow(),
+                const SizedBox(height: DesktopLayout.sectionSpacing),
+                SizedBox(
+                  height: 450,
+                  child: DesktopDailyHabitsCard(
+                    selectedCategory: _selectedCategory,
+                    onCategorySelected: (cat) =>
+                        setState(() => _selectedCategory = cat),
+                    onShowCreateHabitDialog: _showCreateHabitDialog,
+                  ),
+                ),
+                const SizedBox(height: DesktopLayout.sectionSpacing),
+                SizedBox(
+                  height: 460,
+                  child: DesktopDailyPrayersCard(
+                    onShowSettings: _showPrayerSettingsDialog,
+                  ),
+                ),
+              ],
+            ),
+          );
+        }
+
         final content = Padding(
           padding: const EdgeInsets.all(DesktopLayout.panelPadding),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // 3.2 Header
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          AppLocalizations.of(context).isArabic ? 'الصلوات والعادات' : 'Prayer & Habits',
-                          style: AxisFonts.spaceGrotesk(
-                            fontSize: 24,
-                            fontWeight: FontWeight.w700,
-                            color: AxisColors.textHigh,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          AppLocalizations.of(context).isArabic
-                              ? 'متابعة مواقيت الصلوات اليومية وتناسق العادات الشخصية'
-                              : 'Track daily prayer times and personal habit consistency',
-                          style: AxisFonts.getFont(
-                            'Geist',
-                            fontSize: 13,
-                            color: AxisColors.textMuted,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  DesktopLiveClock(
-                    builder: (context, now) {
-                      return Text(
-                        DateFormat('HH:mm:ss').format(now),
-                        style: AxisFonts.spaceGrotesk(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w700,
-                          color: AxisColors.textHigh,
-                        ),
-                      );
-                    },
-                  ),
-                ],
-              ),
-
+              header,
               const SizedBox(height: DesktopLayout.sectionSpacing),
-
-              // 3.3 Top 4 Stats Row
               const PrayerHabitsStatsRow(),
-
               const SizedBox(height: DesktopLayout.sectionSpacing),
-
-              // Main 2-Column Split: Both cards stretch to same height matching page
               Expanded(
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -129,7 +163,8 @@ class _PrayerHabitsScreenState extends State<PrayerHabitsScreen> {
                       flex: 5,
                       child: DesktopDailyHabitsCard(
                         selectedCategory: _selectedCategory,
-                        onCategorySelected: (cat) => setState(() => _selectedCategory = cat),
+                        onCategorySelected: (cat) =>
+                            setState(() => _selectedCategory = cat),
                         onShowCreateHabitDialog: _showCreateHabitDialog,
                       ),
                     ),
@@ -140,7 +175,7 @@ class _PrayerHabitsScreenState extends State<PrayerHabitsScreen> {
           ),
         );
 
-        if (!constraints.hasBoundedHeight || constraints.maxHeight < 640) {
+        if (isShortViewport) {
           return SingleChildScrollView(
             scrollDirection: Axis.vertical,
             child: SizedBox(

@@ -57,6 +57,14 @@ void main() {
           tester.getRect(find.byKey(const ValueKey('task_pick_time_button')));
       expect((dateRect.top - timeRect.top).abs(), lessThan(2.0));
 
+      // Task Duration & Repeat Schedule are side-by-side at the same top vertical alignment
+      final durRect =
+          tester.getRect(find.byKey(const ValueKey('task_duration_custom_button')));
+      final repeatRect =
+          tester.getRect(find.byKey(const ValueKey('task_repeat_schedule_button')));
+      expect((durRect.top - repeatRect.top).abs(), lessThan(2.0));
+      expect(repeatRect.left, greaterThan(durRect.right));
+
       // Quick date chips (Today / Tomorrow / In 3 Days) are removed
       expect(find.text('Today'), findsNothing);
       expect(find.text('Tomorrow'), findsNothing);
@@ -129,6 +137,21 @@ void main() {
 
       expect(find.byType(Dialog), findsNothing);
       expect(find.text('11:45 PM'), findsOneWidget);
+
+      // On Desktop too: Duration + Repeat and Project + Tags are side-by-side compact buttons
+      final durRect =
+          tester.getRect(find.byKey(const ValueKey('task_duration_custom_button')));
+      final repeatRect =
+          tester.getRect(find.byKey(const ValueKey('task_repeat_schedule_button')));
+      expect((durRect.top - repeatRect.top).abs(), lessThan(2.0));
+      expect(repeatRect.left, greaterThan(durRect.right));
+
+      final projRect =
+          tester.getRect(find.byKey(const ValueKey('project_selector_mobile_trigger')));
+      final tagRect =
+          tester.getRect(find.byKey(const ValueKey('tag_selector_mobile_trigger')));
+      expect((projRect.top - tagRect.top).abs(), lessThan(2.0));
+      expect(tagRect.left, greaterThan(projRect.right));
     });
 
     testWidgets('Arabic RTL renders localized Due Time field and TaskTimePickerSheet cleanly',

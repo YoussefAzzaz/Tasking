@@ -8,8 +8,8 @@ import 'package:axis/core/l10n/app_localizations.dart';
 class UpdateLogModal extends StatelessWidget {
   const UpdateLogModal({
     super.key,
-    this.currentVersion = '1.3.5',
-    this.buildNumber = 30,
+    this.currentVersion = '1.3.6',
+    this.buildNumber = 31,
     this.onCheckForUpdates,
   });
 
@@ -19,8 +19,8 @@ class UpdateLogModal extends StatelessWidget {
 
   static Future<void> show(
     BuildContext context, {
-    String currentVersion = '1.3.5',
-    int buildNumber = 30,
+    String currentVersion = '1.3.6',
+    int buildNumber = 31,
     VoidCallback? onCheckForUpdates,
   }) {
     return showDialog<void>(
@@ -39,6 +39,50 @@ class UpdateLogModal extends StatelessWidget {
     final isAr = context.isArabic;
 
     const categories = <_UpdateCategory>[
+      _UpdateCategory(
+        icon: Icons.dashboard_customize_rounded,
+        color: Color(0xFF4EDEA3), // Emerald
+        titleEn: 'Desktop Responsiveness, Animated Sidebar & Compact Task Form (v1.3.6)',
+        titleAr: 'استجابة سطح المكتب، القائمة الجانبية المتحركة ونموذج المهام المدمج (v1.3.6)',
+        items: [
+          _UpdateItem(
+            titleEn: 'Animated Desktop Sidebar Hide & Show Toggle (Ctrl+B)',
+            titleAr: 'زر إخفاء وإظهار القائمة الجانبية بحركة انسيابية (Ctrl+B)',
+            descEn: 'Added a hide/show sidebar button in the desktop titlebar (plus Ctrl+B shortcut) with smooth slide and fade animation in both English LTR and Arabic RTL, freeing up extra workspace width on smaller windows.',
+            descAr: 'إضافة زر لإخفاء وإظهار القائمة الجانبية في الشريط العلوي مع اختصار Ctrl+B وحركة انزلاق وتلاشي سلسة باللغتين العربية والإنجليزية لتوسيع مساحة العمل عند تصغير النافذة.',
+          ),
+          _UpdateItem(
+            titleEn: 'Responsive Desktop Daily Habits & Prayer Screen',
+            titleAr: 'شاشة العادات والصلوات اليومية المتجاوبة على سطح المكتب',
+            descEn: 'Habit rows now adapt automatically into a clean two-line layout when the window shrinks so habit names stay readable and never get cramped, while the Prayer & Habits panels and stat cards reflow cleanly on narrow widths.',
+            descAr: 'تكيّف صفوف العادات تلقائياً إلى تخطيط من سطرين عند تصغير النافذة لتبقى أسماء العادات واضحة وغير مضغوطة، مع إعادة ترتيب البطاقات والإحصائيات بسلاسة.',
+          ),
+          _UpdateItem(
+            titleEn: 'Adaptive Multi-Breakpoint Journal Vault',
+            titleAr: 'خزينة اليوميات والملاحظات المتجاوبة مع حجم النافذة',
+            descEn: 'Journal Vault now transitions smoothly from 3 panes on wide screens to 2 panes (Vault + Editor/Preview switcher) on medium widths and a single-pane Vault/Editor/Preview switcher on compact windows, with wrapping header actions.',
+            descAr: 'تتحول خزينة اليوميات تلقائياً من 3 أعمدة على الشاشات الواسعة إلى عمودين مع تبديل المحرر والمعاينة على الشاشات المتوسطة، أو عرض موحد بالتبديل بين الخزينة والمحرر والمعاينة على النوافذ الصغيرة.',
+          ),
+          _UpdateItem(
+            titleEn: 'Profile Achievements Double Scrollbar Fix & Responsive Grid',
+            titleAr: 'إصلاح شريط التمرير المزدوج وتجاوب أوسمة الإنجازات في الملف الشخصي',
+            descEn: 'Eliminated the duplicate vertical scrollbar inside Operator Mastery Badges, made the badge grid adapt cleanly between 1, 2, and 3 columns, and reflowed Profile & Settings to a single column on narrow windows.',
+            descAr: 'إزالة شريط التمرير المزدوج داخل بطاقة أوسمة الإتقان، وتكييف شبكة الأوسمة تلقائياً بين عمود وعمودين و3 أعمدة مع تخطيط مرن لصفحة الملف الشخصي.',
+          ),
+          _UpdateItem(
+            titleEn: 'Responsive Main Screen Daily Journal & Command Deck',
+            titleAr: 'بطاقة اليوميات اليومية ولوحة القيادة المتجاوبة في الشاشة الرئيسية',
+            descEn: 'Refactored DailyJournalCard with a 2x2 mood grid on compact widths, wrapping metrics, and stacked action buttons, and made Command Deck panes reflow cleanly instead of squeezing side-by-side cards.',
+            descAr: 'إعادة تصميم بطاقة اليوميات اليومية بشبكة مزاج 2×2 على الأحجام الصغيرة وتنسيق مرن للأزرار والمؤشرات مع إعادة ترتيب لوحة القيادة بسلاسة.',
+          ),
+          _UpdateItem(
+            titleEn: 'Compact Task Form: Side-by-Side Duration/Repeat & Project/Tags Pickers',
+            titleAr: 'نموذج المهام المدمج: المدة والتكرار والمشروع والوسوم جنباً إلى جنب',
+            descEn: 'Placed Task Duration and Repeat Schedule side by side on both mobile and desktop, and unified Project and Tags selection into clean side-by-side picker buttons with instant search dialogs on desktop.',
+            descAr: 'وضع مدة المهمة وجدول التكرار جنباً إلى جنب على الجوال وسطح المكتب، وتوحيد اختيار المشروع والوسوم بأزرار متجاورة تفتح نوافذ بحث فوري مريحة.',
+          ),
+        ],
+      ),
       _UpdateCategory(
         icon: Icons.event_repeat_rounded,
         color: Color(0xFF0EA5E9), // Cyan

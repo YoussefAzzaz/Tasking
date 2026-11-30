@@ -48,15 +48,21 @@ class JournalDeckStreakCalendar extends StatelessWidget {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text(
-                    isAr ? 'سجل اليوميات' : 'JOURNAL DECK',
-                    style: AxisFonts.spaceGrotesk(
-                      fontSize: 10,
-                      fontWeight: FontWeight.w700,
-                      color: AxisColors.textMuted,
+                  Expanded(
+                    child: Text(
+                      isAr ? 'سجل اليوميات' : 'JOURNAL DECK',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AxisFonts.spaceGrotesk(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w700,
+                        color: AxisColors.textMuted,
+                      ),
                     ),
                   ),
+                  const SizedBox(width: 6),
                   Row(
+                    mainAxisSize: MainAxisSize.min,
                     children: [
                       const Icon(Icons.local_fire_department_rounded, size: 12, color: AxisColors.warning),
                       const SizedBox(width: 2),
@@ -74,37 +80,40 @@ class JournalDeckStreakCalendar extends StatelessWidget {
               ),
               const SizedBox(height: 8),
               Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: List.generate(7, (i) {
                   final day = sunday.add(Duration(days: i));
                   final dStr = DateFormat('yyyy-MM-dd').format(day);
                   final isToday = day.year == now.year && day.month == now.month && day.day == now.day;
                   final hasNote = noteDates.contains(dStr);
 
-                  return Container(
-                    width: 20,
-                    height: 20,
-                    decoration: BoxDecoration(
-                      color: isToday
-                          ? AxisColors.secondary
-                          : (hasNote ? AxisColors.secondary.withValues(alpha: 0.25) : AxisColors.secondary.withValues(alpha: 0.08)),
-                      shape: BoxShape.circle,
-                      border: Border.all(
-                        color: isToday
-                            ? AxisColors.secondary
-                            : (hasNote ? AxisColors.secondary : Colors.transparent),
-                        width: 1,
-                      ),
-                    ),
+                  return Expanded(
                     child: Center(
-                      child: Text(
-                        '${day.day}',
-                        style: AxisFonts.spaceGrotesk(
-                          fontSize: 9,
-                          fontWeight: isToday || hasNote ? FontWeight.w700 : FontWeight.w500,
+                      child: Container(
+                        width: 20,
+                        height: 20,
+                        decoration: BoxDecoration(
                           color: isToday
-                              ? AxisColors.canvasBase
-                              : (hasNote ? AxisColors.secondary : AxisColors.textDim),
+                              ? AxisColors.secondary
+                              : (hasNote ? AxisColors.secondary.withValues(alpha: 0.25) : AxisColors.secondary.withValues(alpha: 0.08)),
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: isToday
+                                ? AxisColors.secondary
+                                : (hasNote ? AxisColors.secondary : Colors.transparent),
+                            width: 1,
+                          ),
+                        ),
+                        child: Center(
+                          child: Text(
+                            '${day.day}',
+                            style: AxisFonts.spaceGrotesk(
+                              fontSize: 9,
+                              fontWeight: isToday || hasNote ? FontWeight.w700 : FontWeight.w500,
+                              color: isToday
+                                  ? AxisColors.canvasBase
+                                  : (hasNote ? AxisColors.secondary : AxisColors.textDim),
+                            ),
+                          ),
                         ),
                       ),
                     ),

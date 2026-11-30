@@ -394,8 +394,14 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Repeat Schedule section exists with One-time & Weekly options
+      // Repeat Schedule button sits next to Task Duration; tapping expands One-time / Daily / Weekly options
       expect(find.text('REPEAT SCHEDULE'), findsOneWidget);
+      final repeatToggle = find.byKey(const ValueKey('task_repeat_schedule_button'));
+      expect(repeatToggle, findsOneWidget);
+      await tester.ensureVisible(repeatToggle);
+      await tester.tap(repeatToggle);
+      await tester.pumpAndSettle();
+
       expect(find.byKey(const ValueKey('recurrence_mode_once')), findsOneWidget);
       expect(find.byKey(const ValueKey('recurrence_mode_weekly')), findsOneWidget);
 

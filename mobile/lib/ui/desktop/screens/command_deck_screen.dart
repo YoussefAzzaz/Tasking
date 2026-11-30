@@ -116,90 +116,231 @@ class _CommandDeckScreenState extends State<CommandDeckScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.all(DesktopLayout.panelPadding),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          // 2.2 Welcome Header
-          const CommandDeckWelcomeHeader(),
-          const SizedBox(height: DesktopLayout.sectionSpacing),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final maxWidth = constraints.maxWidth;
+        final isShortViewport =
+            !constraints.hasBoundedHeight || constraints.maxHeight < 660;
 
-          // 2.3 Top Stats Row (4 cards)
-          const CommandDeckStatsRow(),
-          const SizedBox(height: DesktopLayout.sectionSpacing),
-
-          // 2-Column Main Deck Split (Left flex 5, Right flex 6)
-          Expanded(
-            child: Row(
+        // Root cause: hardcoding the nested MacroSlots + DailyJournal Row inside
+        // the right column squeezed DailyJournalCard down to ~170px when the
+        // desktop window narrowed. Adapt gracefully across compact, medium, and
+        // wide desktop breakpoints.
+        if (maxWidth < 780) {
+          return SingleChildScrollView(
+            padding: const EdgeInsets.all(DesktopLayout.panelPadding),
+            child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Expanded(
-                  flex: 5,
-                  child: Column(
-                    children: [
-                      Expanded(
-                        child: ExecutionStreamCard(
-                          onTaskPreview: _showTaskPreviewDialog,
-                        ),
-                      ),
-                      const SizedBox(height: DesktopLayout.sectionSpacing),
-                      Expanded(
-                        child: CommandDeckHabitLoopsCard(
-                          onNavigateToTab: widget.onNavigateToTab,
-                        ),
-                      ),
-                    ],
+                const CommandDeckWelcomeHeader(),
+                const SizedBox(height: DesktopLayout.sectionSpacing),
+                const CommandDeckStatsRow(),
+                const SizedBox(height: DesktopLayout.sectionSpacing),
+                SizedBox(
+                  height: 300,
+                  child: ExecutionStreamCard(
+                    onTaskPreview: _showTaskPreviewDialog,
                   ),
                 ),
-                const SizedBox(width: DesktopLayout.sectionSpacing),
-                Expanded(
-                  flex: 6,
-                  child: Column(
-                    children: [
-                      const Expanded(
-                        flex: 4,
-                        child: CommandDeckPrayerTelemetryCard(),
+                const SizedBox(height: DesktopLayout.sectionSpacing),
+                const SizedBox(
+                  height: 240,
+                  child: CommandDeckPrayerTelemetryCard(),
+                ),
+                const SizedBox(height: DesktopLayout.sectionSpacing),
+                _buildDailyJournalCard(),
+                const SizedBox(height: DesktopLayout.sectionSpacing),
+                SizedBox(
+                  height: 250,
+                  child: MacroSlotsCard(
+                    onTaskPreview: _showTaskPreviewDialog,
+                  ),
+                ),
+                const SizedBox(height: DesktopLayout.sectionSpacing),
+                SizedBox(
+                  height: 280,
+                  child: CommandDeckHabitLoopsCard(
+                    onNavigateToTab: widget.onNavigateToTab,
+                  ),
+                ),
+                const SizedBox(height: DesktopLayout.sectionSpacing),
+                const CommandDeckLevelXpCard(),
+              ],
+            ),
+          );
+        }
+
+        final stackMacroAndJournal = maxWidth < 1020;
+
+        if (stackMacroAndJournal || isShortViewport) {
+          return SingleChildScrollView(
+            padding: const EdgeInsets.all(DesktopLayout.panelPadding),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const CommandDeckWelcomeHeader(),
+                const SizedBox(height: DesktopLayout.sectionSpacing),
+                const CommandDeckStatsRow(),
+                const SizedBox(height: DesktopLayout.sectionSpacing),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      flex: 5,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          SizedBox(
+                            height: 340,
+                            child: ExecutionStreamCard(
+                              onTaskPreview: _showTaskPreviewDialog,
+                            ),
+                          ),
+                          const SizedBox(height: DesktopLayout.sectionSpacing),
+                          SizedBox(
+                            height: 340,
+                            child: CommandDeckHabitLoopsCard(
+                              onNavigateToTab: widget.onNavigateToTab,
+                            ),
+                          ),
+                        ],
                       ),
-                      const SizedBox(height: DesktopLayout.sectionSpacing),
-                      Expanded(
-                        flex: 5,
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Expanded(
+                    ),
+                    const SizedBox(width: DesktopLayout.sectionSpacing),
+                    Expanded(
+                      flex: 6,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          const SizedBox(
+                            height: 220,
+                            child: CommandDeckPrayerTelemetryCard(),
+                          ),
+                          const SizedBox(height: DesktopLayout.sectionSpacing),
+                          if (stackMacroAndJournal) ...[
+                            _buildDailyJournalCard(),
+                            const SizedBox(height: DesktopLayout.sectionSpacing),
+                            SizedBox(
+                              height: 240,
                               child: MacroSlotsCard(
                                 onTaskPreview: _showTaskPreviewDialog,
                               ),
                             ),
-                            const SizedBox(width: DesktopLayout.sectionSpacing),
-                            Expanded(
-                              child: LayoutBuilder(
-                                builder: (context, constraints) {
-                                  return SingleChildScrollView(
-                                    child: ConstrainedBox(
-                                      constraints: BoxConstraints(
-                                        minHeight: constraints.maxHeight,
-                                      ),
+                          ] else
+                            SizedBox(
+                              height: 280,
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  Expanded(
+                                    child: MacroSlotsCard(
+                                      onTaskPreview: _showTaskPreviewDialog,
+                                    ),
+                                  ),
+                                  const SizedBox(
+                                      width: DesktopLayout.sectionSpacing),
+                                  Expanded(
+                                    child: SingleChildScrollView(
                                       child: _buildDailyJournalCard(),
                                     ),
-                                  );
-                                },
+                                  ),
+                                ],
                               ),
                             ),
-                          ],
-                        ),
+                          const SizedBox(height: DesktopLayout.sectionSpacing),
+                          const CommandDeckLevelXpCard(),
+                        ],
                       ),
-                      const SizedBox(height: DesktopLayout.sectionSpacing),
-                      const CommandDeckLevelXpCard(),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
               ],
             ),
+          );
+        }
+
+        return Padding(
+          padding: const EdgeInsets.all(DesktopLayout.panelPadding),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const CommandDeckWelcomeHeader(),
+              const SizedBox(height: DesktopLayout.sectionSpacing),
+              const CommandDeckStatsRow(),
+              const SizedBox(height: DesktopLayout.sectionSpacing),
+              Expanded(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Expanded(
+                      flex: 5,
+                      child: Column(
+                        children: [
+                          Expanded(
+                            child: ExecutionStreamCard(
+                              onTaskPreview: _showTaskPreviewDialog,
+                            ),
+                          ),
+                          const SizedBox(height: DesktopLayout.sectionSpacing),
+                          Expanded(
+                            child: CommandDeckHabitLoopsCard(
+                              onNavigateToTab: widget.onNavigateToTab,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: DesktopLayout.sectionSpacing),
+                    Expanded(
+                      flex: 6,
+                      child: Column(
+                        children: [
+                          const Expanded(
+                            flex: 4,
+                            child: CommandDeckPrayerTelemetryCard(),
+                          ),
+                          const SizedBox(height: DesktopLayout.sectionSpacing),
+                          Expanded(
+                            flex: 5,
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                Expanded(
+                                  child: MacroSlotsCard(
+                                    onTaskPreview: _showTaskPreviewDialog,
+                                  ),
+                                ),
+                                const SizedBox(
+                                    width: DesktopLayout.sectionSpacing),
+                                Expanded(
+                                  child: LayoutBuilder(
+                                    builder: (context, cardConstraints) {
+                                      return SingleChildScrollView(
+                                        child: ConstrainedBox(
+                                          constraints: BoxConstraints(
+                                            minHeight: cardConstraints.maxHeight,
+                                          ),
+                                          child: _buildDailyJournalCard(),
+                                        ),
+                                      );
+                                    },
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: DesktopLayout.sectionSpacing),
+                          const CommandDeckLevelXpCard(),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
-        ],
-      ),
+        );
+      },
     );
   }
 }

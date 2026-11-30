@@ -20,6 +20,7 @@ class ProjectSelectorField extends StatefulWidget {
     required this.onSelectProject,
     required this.onClear,
     this.usePickerSheet = false,
+    this.isDesktop = false,
   });
 
   final TextEditingController controller;
@@ -31,6 +32,7 @@ class ProjectSelectorField extends StatefulWidget {
   final ValueChanged<String?> onSelectProject;
   final VoidCallback onClear;
   final bool usePickerSheet;
+  final bool isDesktop;
 
   @override
   State<ProjectSelectorField> createState() => _ProjectSelectorFieldState();
@@ -185,6 +187,7 @@ class _ProjectSelectorFieldState extends State<ProjectSelectorField> {
             existingProjects: widget.existingProjects,
             selectedProject: widget.selectedProject,
             onSelectProject: widget.onSelectProject,
+            isDesktop: widget.isDesktop,
           );
         },
         child: AnimatedContainer(

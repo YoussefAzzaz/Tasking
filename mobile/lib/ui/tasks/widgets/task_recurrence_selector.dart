@@ -26,6 +26,7 @@ class TaskRecurrenceSelector extends StatelessWidget {
     this.onClearOtherRecurrence,
     this.selectedTime,
     this.estimateMin,
+    this.showHeader = true,
   });
 
   final TaskRepeatMode repeatMode;
@@ -41,6 +42,7 @@ class TaskRecurrenceSelector extends StatelessWidget {
   final VoidCallback? onClearOtherRecurrence;
   final TimeOfDay? selectedTime;
   final int? estimateMin;
+  final bool showHeader;
 
   @override
   Widget build(BuildContext context) {
@@ -53,9 +55,10 @@ class TaskRecurrenceSelector extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        FieldLabel(
-          label: isAr ? 'جدول التكرار' : 'REPEAT SCHEDULE',
-        ),
+        if (showHeader)
+          FieldLabel(
+            label: isAr ? 'جدول التكرار' : 'REPEAT SCHEDULE',
+          ),
         Row(
           children: [
             Expanded(

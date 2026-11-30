@@ -18,6 +18,7 @@ class KeyboardAwarePickerShell extends StatelessWidget {
     required this.body,
     this.actionLabel,
     this.selectedStrip,
+    this.isDesktop = false,
   });
 
   final String title;
@@ -28,6 +29,7 @@ class KeyboardAwarePickerShell extends StatelessWidget {
   final Widget searchBar;
   final Widget? selectedStrip;
   final Widget body;
+  final bool isDesktop;
 
   @override
   Widget build(BuildContext context) {
@@ -39,133 +41,143 @@ class KeyboardAwarePickerShell extends StatelessWidget {
     // sheet keeps the Expanded options list fully visible above viewInsets.bottom.
     final maxAvailable = (mq.size.height - keyboardInset - topSafe - 16)
         .clamp(220.0, mq.size.height * 0.85);
-    final targetHeight = keyboardInset > 0
-        ? maxAvailable
-        : (mq.size.height * 0.68).clamp(300.0, maxAvailable);
+    final targetHeight = isDesktop
+        ? (mq.size.height * 0.65).clamp(320.0, 480.0)
+        : (keyboardInset > 0
+            ? maxAvailable
+            : (mq.size.height * 0.68).clamp(300.0, maxAvailable));
+
+    final card = Container(
+      height: targetHeight,
+      decoration: BoxDecoration(
+        color: const Color(0xF50D1524),
+        borderRadius: isDesktop
+            ? BorderRadius.circular(16)
+            : const BorderRadius.vertical(top: Radius.circular(24)),
+        border: Border.all(
+          color: accentColor.withValues(alpha: 0.4),
+          width: 1.5,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.6),
+            blurRadius: 28,
+            spreadRadius: 4,
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          ModalSheetTopBar(
+            onTap: onClose,
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(16, isDesktop ? 12 : 10, 12, 8),
+              child: Column(
+                children: [
+                  if (!isDesktop) ...[
+                    Center(
+                      child: Container(
+                        width: 36,
+                        height: 4,
+                        decoration: BoxDecoration(
+                          color: AxisColors.borderGlass2,
+                          borderRadius: BorderRadius.circular(9999),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                  ],
+                  Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(6),
+                        decoration: BoxDecoration(
+                          color: accentColor.withValues(alpha: 0.18),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Icon(icon, color: accentColor, size: 18),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          title,
+                          style: Theme.of(context)
+                              .textTheme
+                              .titleSmall
+                              ?.copyWith(
+                                color: AxisColors.textHigh,
+                                fontWeight: FontWeight.bold,
+                                letterSpacing: 1.2,
+                              ),
+                        ),
+                      ),
+                      if (actionLabel != null)
+                        TextButton(
+                          onPressed: onClose,
+                          style: TextButton.styleFrom(
+                            foregroundColor: accentColor,
+                            minimumSize: const Size(48, 44),
+                          ),
+                          child: Text(
+                            actionLabel!,
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        )
+                      else
+                        IconButton(
+                          tooltip: context.isArabic ? 'إغلاق' : 'Close',
+                          icon: const Icon(
+                            Icons.close_rounded,
+                            color: AxisColors.textMuted,
+                            size: 22,
+                          ),
+                          onPressed: onClose,
+                        ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const Divider(color: AxisColors.borderSubtle, height: 1),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
+            child: searchBar,
+          ),
+          if (selectedStrip != null) ...[
+            selectedStrip!,
+            const SizedBox(height: 8),
+          ],
+          Expanded(
+            child: Container(
+              margin: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+              decoration: BoxDecoration(
+                color: AxisColors.surfaceLow,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                  color: AxisColors.borderSubtle,
+                  width: 1.0,
+                ),
+              ),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(12),
+                child: body,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+
+    if (isDesktop) return card;
 
     return ModalSheetScaffold(
       child: Padding(
         padding: EdgeInsets.only(bottom: keyboardInset),
-        child: Container(
-          height: targetHeight,
-          decoration: BoxDecoration(
-            color: const Color(0xF50D1524),
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-            border: Border.all(
-              color: accentColor.withValues(alpha: 0.4),
-              width: 1.5,
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.6),
-                blurRadius: 28,
-                spreadRadius: 4,
-              ),
-            ],
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              ModalSheetTopBar(
-                onTap: onClose,
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 10, 12, 8),
-                  child: Column(
-                    children: [
-                      Center(
-                        child: Container(
-                          width: 36,
-                          height: 4,
-                          decoration: BoxDecoration(
-                            color: AxisColors.borderGlass2,
-                            borderRadius: BorderRadius.circular(9999),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      Row(
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.all(6),
-                            decoration: BoxDecoration(
-                              color: accentColor.withValues(alpha: 0.18),
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            child: Icon(icon, color: accentColor, size: 18),
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: Text(
-                              title,
-                              style: Theme.of(context)
-                                  .textTheme
-                                  .titleSmall
-                                  ?.copyWith(
-                                    color: AxisColors.textHigh,
-                                    fontWeight: FontWeight.bold,
-                                    letterSpacing: 1.2,
-                                  ),
-                            ),
-                          ),
-                          if (actionLabel != null)
-                            TextButton(
-                              onPressed: onClose,
-                              style: TextButton.styleFrom(
-                                foregroundColor: accentColor,
-                                minimumSize: const Size(48, 44),
-                              ),
-                              child: Text(
-                                actionLabel!,
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                            )
-                          else
-                            IconButton(
-                              tooltip: context.isArabic ? 'إغلاق' : 'Close',
-                              icon: const Icon(
-                                Icons.close_rounded,
-                                color: AxisColors.textMuted,
-                                size: 22,
-                              ),
-                              onPressed: onClose,
-                            ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              const Divider(color: AxisColors.borderSubtle, height: 1),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
-                child: searchBar,
-              ),
-              if (selectedStrip != null) ...[
-                selectedStrip!,
-                const SizedBox(height: 8),
-              ],
-              Expanded(
-                child: Container(
-                  margin: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-                  decoration: BoxDecoration(
-                    color: AxisColors.surfaceLow,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(
-                      color: AxisColors.borderSubtle,
-                      width: 1.0,
-                    ),
-                  ),
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(12),
-                    child: body,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
+        child: card,
       ),
     );
   }
@@ -181,6 +193,7 @@ class PickerSearchField extends StatelessWidget {
     required this.hintText,
     required this.onSubmitted,
     this.trailingAction,
+    this.autofocus = false,
   });
 
   final TextEditingController controller;
@@ -189,6 +202,7 @@ class PickerSearchField extends StatelessWidget {
   final String hintText;
   final ValueChanged<String> onSubmitted;
   final Widget? trailingAction;
+  final bool autofocus;
 
   @override
   Widget build(BuildContext context) {
@@ -207,7 +221,7 @@ class PickerSearchField extends StatelessWidget {
           return TextField(
             controller: controller,
             focusNode: focusNode,
-            autofocus: false,
+            autofocus: autofocus,
             textInputAction: TextInputAction.done,
             onSubmitted: onSubmitted,
             style: Theme.of(context).textTheme.bodyMedium?.copyWith(

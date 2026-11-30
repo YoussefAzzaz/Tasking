@@ -39,70 +39,103 @@ class CommandDeckStatsRow extends StatelessWidget {
                 final nextPrayer = prayers.where((p) => !p.isDone).firstOrNull;
                 final isArabic = AppLocalizations.of(context).isArabic;
 
-                return Row(
-                  children: [
-                    Expanded(
-                      child: _MetricCard(
-                        title: isArabic ? 'المهام اليومية' : 'DAILY TASKS',
-                        value: '$completedCount / $totalTasks',
-                        caption: isArabic ? 'الهدف المنجز' : 'Tasks target',
-                        icon: Icons.check_circle_outline_rounded,
-                        accentColor: AxisColors.secondary,
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: _MetricCard(
-                        title: isArabic ? 'الاستمرارية في العادات' : 'HABIT CONSISTENCY',
-                        value: isArabic ? '$maxStreak أيام' : '$maxStreak Days',
-                        caption: isArabic ? 'أفضل التزام' : 'Best adherence',
-                        icon: Icons.local_fire_department_rounded,
-                        accentColor: AxisColors.warning,
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: StreamBuilder<int>(
-                        stream: FocusRepository().watchTodayFocusMinutes(),
-                        builder: (context, focusSnap) {
-                          final totalMin = focusSnap.data ?? 0;
-                          final hours = totalMin ~/ 60;
-                          final mins = totalMin % 60;
-                          final formatted = isArabic
-                              ? (hours > 0 && mins > 0
-                                  ? '$hoursس $minsد'
-                                  : (hours > 0 ? '$hoursس' : '$minsد'))
-                              : (hours > 0 && mins > 0
-                                  ? '${hours}h ${mins}m'
-                                  : (hours > 0 ? '${hours}h' : '${mins}m'));
+                final cards = [
+                  _MetricCard(
+                    title: isArabic ? 'المهام اليومية' : 'DAILY TASKS',
+                    value: '$completedCount / $totalTasks',
+                    caption: isArabic ? 'الهدف المنجز' : 'Tasks target',
+                    icon: Icons.check_circle_outline_rounded,
+                    accentColor: AxisColors.secondary,
+                  ),
+                  _MetricCard(
+                    title: isArabic
+                        ? 'الاستمرارية في العادات'
+                        : 'HABIT CONSISTENCY',
+                    value: isArabic ? '$maxStreak أيام' : '$maxStreak Days',
+                    caption: isArabic ? 'أفضل التزام' : 'Best adherence',
+                    icon: Icons.local_fire_department_rounded,
+                    accentColor: AxisColors.warning,
+                  ),
+                  StreamBuilder<int>(
+                    stream: FocusRepository().watchTodayFocusMinutes(),
+                    builder: (context, focusSnap) {
+                      final totalMin = focusSnap.data ?? 0;
+                      final hours = totalMin ~/ 60;
+                      final mins = totalMin % 60;
+                      final formatted = isArabic
+                          ? (hours > 0 && mins > 0
+                              ? '$hoursس $minsد'
+                              : (hours > 0 ? '$hoursس' : '$minsد'))
+                          : (hours > 0 && mins > 0
+                              ? '${hours}h ${mins}m'
+                              : (hours > 0 ? '${hours}h' : '${mins}m'));
 
-                          return _MetricCard(
-                            title: isArabic ? 'التركيز اليوم' : 'FOCUS TODAY',
-                            value: formatted,
-                            caption: totalMin > 0
-                                ? (isArabic ? 'جلسات العمل العميق' : 'Deep work sprints')
-                                : (isArabic ? 'لم تسجل جلسات بعد' : 'No focus sprints yet'),
-                            icon: Icons.bolt_rounded,
-                            accentColor: AxisColors.primary,
-                          );
-                        },
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: _MetricCard(
-                        title: isArabic ? 'الصلاة القادمة' : 'NEXT PRAYER',
-                        value: nextPrayer != null
-                            ? '${AppLocalizations.of(context).prayerName(nextPrayer.name)} ${nextPrayer.time}'
-                            : (isArabic ? 'تمت جميعاً' : 'All Done'),
-                        caption: nextPrayer != null
-                            ? (isArabic ? 'الموعد المجدول' : 'Obligation scheduled')
-                            : (isArabic ? 'تمت جميع الفرائض' : 'All obligations met'),
-                        icon: Icons.schedule_rounded,
-                        accentColor: AxisColors.tertiary,
-                      ),
-                    ),
-                  ],
+                      return _MetricCard(
+                        title: isArabic ? 'التركيز اليوم' : 'FOCUS TODAY',
+                        value: formatted,
+                        caption: totalMin > 0
+                            ? (isArabic
+                                ? 'جلسات العمل العميق'
+                                : 'Deep work sprints')
+                            : (isArabic
+                                ? 'لم تسجل جلسات بعد'
+                                : 'No focus sprints yet'),
+                        icon: Icons.bolt_rounded,
+                        accentColor: AxisColors.primary,
+                      );
+                    },
+                  ),
+                  _MetricCard(
+                    title: isArabic ? 'الصلاة القادمة' : 'NEXT PRAYER',
+                    value: nextPrayer != null
+                        ? '${AppLocalizations.of(context).prayerName(nextPrayer.name)} ${nextPrayer.time}'
+                        : (isArabic ? 'تمت جميعاً' : 'All Done'),
+                    caption: nextPrayer != null
+                        ? (isArabic ? 'الموعد المجدول' : 'Obligation scheduled')
+                        : (isArabic
+                            ? 'تمت جميع الفرائض'
+                            : 'All obligations met'),
+                    icon: Icons.schedule_rounded,
+                    accentColor: AxisColors.tertiary,
+                  ),
+                ];
+
+                return LayoutBuilder(
+                  builder: (context, constraints) {
+                    if (constraints.maxWidth < 720) {
+                      return Column(
+                        children: [
+                          Row(
+                            children: [
+                              Expanded(child: cards[0]),
+                              const SizedBox(width: 12),
+                              Expanded(child: cards[1]),
+                            ],
+                          ),
+                          const SizedBox(height: 12),
+                          Row(
+                            children: [
+                              Expanded(child: cards[2]),
+                              const SizedBox(width: 12),
+                              Expanded(child: cards[3]),
+                            ],
+                          ),
+                        ],
+                      );
+                    }
+
+                    return Row(
+                      children: [
+                        Expanded(child: cards[0]),
+                        const SizedBox(width: 12),
+                        Expanded(child: cards[1]),
+                        const SizedBox(width: 12),
+                        Expanded(child: cards[2]),
+                        const SizedBox(width: 12),
+                        Expanded(child: cards[3]),
+                      ],
+                    );
+                  },
                 );
               },
             );
@@ -159,6 +192,8 @@ class _MetricCard extends StatelessWidget {
           const SizedBox(height: 8),
           Text(
             value,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
             style: AxisFonts.spaceGrotesk(
               fontSize: 18,
               fontWeight: FontWeight.w700,
@@ -168,6 +203,8 @@ class _MetricCard extends StatelessWidget {
           const SizedBox(height: 2),
           Text(
             caption,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
             style: AxisFonts.getFont('Geist', fontSize: 11, color: AxisColors.textDim),
           ),
         ],

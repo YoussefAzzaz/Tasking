@@ -6,6 +6,7 @@ import '../../core/theme.dart';
 import '../../data/friend_repository.dart';
 import '../../data/stats_repository.dart';
 import '../../data/user_profile_repository.dart';
+import 'core/desktop_layout.dart';
 import 'core/desktop_shortcuts.dart';
 import 'dialogs/omnibar_dialog.dart';
 import 'dialogs/quick_task_dialog.dart';
@@ -31,7 +32,12 @@ class DesktopCommandCenter extends StatefulWidget {
 
 class _DesktopCommandCenterState extends State<DesktopCommandCenter> {
   int _selectedTab = 0;
+  bool _isSidebarVisible = true;
   final Set<int> _activatedTabs = {0};
+
+  void _toggleSidebar() {
+    setState(() => _isSidebarVisible = !_isSidebarVisible);
+  }
 
   @override
   void initState() {
@@ -107,6 +113,7 @@ class _DesktopCommandCenterState extends State<DesktopCommandCenter> {
       bindings: {
         DesktopShortcuts.newTask: () => QuickTaskDialog.show(context),
         DesktopShortcuts.omnibar: _openOmnibar,
+        DesktopShortcuts.toggleSidebar: _toggleSidebar,
         DesktopShortcuts.tab1: () => _navigateToTab(0),
         DesktopShortcuts.tab2: () => _navigateToTab(1),
         DesktopShortcuts.tab3: () => _navigateToTab(2),
@@ -123,19 +130,46 @@ class _DesktopCommandCenterState extends State<DesktopCommandCenter> {
           body: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // 1. Top Titlebar
+              // 1. Top Titlebar with animated sidebar hide/show toggle
               DesktopTitlebar(
                 onOpenOmnibar: _openOmnibar,
+                isSidebarVisible: _isSidebarVisible,
+                onToggleSidebar: _toggleSidebar,
               ),
 
-              // 2. Main Body: Sidebar (270px) + Active Screen Area
+              // 2. Main Body: Animated Sidebar (270px <-> 0px) + Active Screen Area
               Expanded(
                 child: Row(
                   children: [
-                    // Sidebar
-                    DesktopSidebar(
-                      selectedTab: _selectedTab,
-                      onSelectTab: _navigateToTab,
+                    AnimatedContainer(
+                      key: const ValueKey('desktop_sidebar_animated_container'),
+                      duration: const Duration(milliseconds: 240),
+                      curve: Curves.easeOutCubic,
+                      width: _isSidebarVisible
+                          ? DesktopLayout.sidebarWidth
+                          : 0.0,
+                      child: ClipRect(
+                        child: OverflowBox(
+                          alignment: AlignmentDirectional.centerEnd,
+                          minWidth: DesktopLayout.sidebarWidth,
+                          maxWidth: DesktopLayout.sidebarWidth,
+                          child: AnimatedOpacity(
+                            duration: const Duration(milliseconds: 180),
+                            curve: Curves.easeOut,
+                            opacity: _isSidebarVisible ? 1.0 : 0.0,
+                            child: IgnorePointer(
+                              ignoring: !_isSidebarVisible,
+                              child: ExcludeSemantics(
+                                excluding: !_isSidebarVisible,
+                                child: DesktopSidebar(
+                                  selectedTab: _selectedTab,
+                                  onSelectTab: _navigateToTab,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
                     ),
 
                     // Main Content Area

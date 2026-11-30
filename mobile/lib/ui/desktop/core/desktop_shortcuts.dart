@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 abstract final class DesktopShortcuts {
   static const newTask = SingleActivator(LogicalKeyboardKey.keyN, control: true);
   static const omnibar = SingleActivator(LogicalKeyboardKey.keyK, control: true);
+  static const toggleSidebar = SingleActivator(LogicalKeyboardKey.keyB, control: true);
   static const tab1    = SingleActivator(LogicalKeyboardKey.digit1, control: true);
   static const tab2    = SingleActivator(LogicalKeyboardKey.digit2, control: true);
   static const tab3    = SingleActivator(LogicalKeyboardKey.digit3, control: true);

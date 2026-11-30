@@ -24,19 +24,45 @@ class TaskProjectPickerSheet extends StatefulWidget {
     required this.existingProjects,
     required this.selectedProject,
     required this.onSelectProject,
+    this.isDesktop = false,
   });
 
   final List<Project> existingProjects;
   final String? selectedProject;
   final ValueChanged<String?> onSelectProject;
+  final bool isDesktop;
 
   static Future<void> show({
     required BuildContext context,
     required List<Project> existingProjects,
     required String? selectedProject,
     required ValueChanged<String?> onSelectProject,
+    bool isDesktop = false,
   }) {
     FocusManager.instance.primaryFocus?.unfocus();
+    if (isDesktop) {
+      return showDialog<void>(
+        context: context,
+        barrierColor: Colors.black.withValues(alpha: 0.65),
+        builder: (dialogCtx) => Dialog(
+          backgroundColor: Colors.transparent,
+          insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 440),
+            child: TaskProjectPickerSheet(
+              existingProjects: existingProjects,
+              selectedProject: selectedProject,
+              isDesktop: true,
+              onSelectProject: (project) {
+                onSelectProject(project);
+                Navigator.of(dialogCtx).pop();
+              },
+            ),
+          ),
+        ),
+      );
+    }
+
     return showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -44,6 +70,7 @@ class TaskProjectPickerSheet extends StatefulWidget {
       builder: (sheetCtx) => TaskProjectPickerSheet(
         existingProjects: existingProjects,
         selectedProject: selectedProject,
+        isDesktop: false,
         onSelectProject: (project) {
           onSelectProject(project);
           Navigator.of(sheetCtx).pop();
@@ -97,12 +124,14 @@ class _TaskProjectPickerSheetState extends State<TaskProjectPickerSheet> {
       title: isArabic ? 'اختر المشروع' : 'SELECT PROJECT',
       accentColor: AxisColors.secondary,
       icon: Icons.folder_open_rounded,
+      isDesktop: widget.isDesktop,
       onClose: () => Navigator.of(context).pop(),
       searchBar: PickerSearchField(
         key: const ValueKey('project_picker_search_field'),
         controller: _searchController,
         focusNode: _searchFocusNode,
         accentColor: AxisColors.secondary,
+        autofocus: widget.isDesktop,
         hintText: isArabic
             ? 'ابحث أو اكتب اسم مشروع جديد...'
             : 'Search or create project...',

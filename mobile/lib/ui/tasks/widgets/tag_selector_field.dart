@@ -20,6 +20,7 @@ class TagSelectorField extends StatefulWidget {
     required this.onAddCurrentTag,
     this.onAddTag,
     this.usePickerSheet = false,
+    this.isDesktop = false,
   });
 
   final TextEditingController controller;
@@ -32,6 +33,7 @@ class TagSelectorField extends StatefulWidget {
   final VoidCallback onAddCurrentTag;
   final ValueChanged<String>? onAddTag;
   final bool usePickerSheet;
+  final bool isDesktop;
 
   @override
   State<TagSelectorField> createState() => _TagSelectorFieldState();
@@ -196,6 +198,7 @@ class _TagSelectorFieldState extends State<TagSelectorField> {
             existingTags: widget.existingTags,
             selectedTags: widget.selectedTags,
             onToggleTag: widget.onToggleTag,
+            isDesktop: widget.isDesktop,
             onAddTag: (tag) {
               if (widget.onAddTag != null) {
                 widget.onAddTag!(tag);

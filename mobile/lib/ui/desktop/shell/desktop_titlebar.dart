@@ -1,33 +1,27 @@
-import 'dart:async';
 import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:go_router/go_router.dart';
 import 'package:axis/core/typography.dart';
-import 'package:intl/intl.dart' hide TextDirection;
-import 'package:powersync/powersync.dart' show SyncStatus;
 import 'package:window_manager/window_manager.dart';
 
 import '../../../core/theme.dart';
-import '../../../core/l10n/locale_service.dart';
-import '../../../data/auth_service.dart';
-import '../../../data/friend_repository.dart';
-import '../../../data/network_service.dart';
-import '../../../data/powersync_db.dart';
 import '../core/desktop_layout.dart';
-import '../widgets/telemetry_chip.dart';
-import '../widgets/desktop_live_clock.dart';
+import 'desktop_titlebar_widgets.dart';
 
-/// Top desktop titlebar (44px) with window drag, omnibar trigger, clock, sync status,
-/// and native window control buttons (Minimize, Maximize / Fullscreen, Exit) pinned to the max right.
+/// Top desktop titlebar (44px) with sidebar toggle, window drag, omnibar trigger,
+/// clock, sync status, and native window controls pinned to the far right.
 class DesktopTitlebar extends StatefulWidget {
   const DesktopTitlebar({
     super.key,
     this.onOpenOmnibar,
+    this.isSidebarVisible = true,
+    this.onToggleSidebar,
   });
 
   final VoidCallback? onOpenOmnibar;
+  final bool isSidebarVisible;
+  final VoidCallback? onToggleSidebar;
 
   @override
   State<DesktopTitlebar> createState() => _DesktopTitlebarState();
@@ -40,7 +34,8 @@ class _DesktopTitlebarState extends State<DesktopTitlebar> with WindowListener {
   @override
   void initState() {
     super.initState();
-    if (!kIsWeb && (Platform.isWindows || Platform.isLinux || Platform.isMacOS)) {
+    if (!kIsWeb &&
+        (Platform.isWindows || Platform.isLinux || Platform.isMacOS)) {
       try {
         windowManager.addListener(this);
         _checkWindowState();
@@ -50,7 +45,8 @@ class _DesktopTitlebarState extends State<DesktopTitlebar> with WindowListener {
 
   @override
   void dispose() {
-    if (!kIsWeb && (Platform.isWindows || Platform.isLinux || Platform.isMacOS)) {
+    if (!kIsWeb &&
+        (Platform.isWindows || Platform.isLinux || Platform.isMacOS)) {
       try {
         windowManager.removeListener(this);
       } catch (_) {}
@@ -60,7 +56,8 @@ class _DesktopTitlebarState extends State<DesktopTitlebar> with WindowListener {
 
   Future<void> _checkWindowState() async {
     try {
-      if (!kIsWeb && (Platform.isWindows || Platform.isLinux || Platform.isMacOS)) {
+      if (!kIsWeb &&
+          (Platform.isWindows || Platform.isLinux || Platform.isMacOS)) {
         final max = await windowManager.isMaximized();
         final fs = await windowManager.isFullScreen();
         if (mounted) {
@@ -94,18 +91,15 @@ class _DesktopTitlebarState extends State<DesktopTitlebar> with WindowListener {
   }
 
   @override
-  void onWindowRestore() {
-    _checkWindowState();
-  }
+  void onWindowRestore() => _checkWindowState();
 
   @override
-  void onWindowResized() {
-    _checkWindowState();
-  }
+  void onWindowResized() => _checkWindowState();
 
   Future<void> _handleMinimize() async {
     try {
-      if (!kIsWeb && (Platform.isWindows || Platform.isLinux || Platform.isMacOS)) {
+      if (!kIsWeb &&
+          (Platform.isWindows || Platform.isLinux || Platform.isMacOS)) {
         final isMin = await windowManager.isMinimized();
         if (isMin) {
           await windowManager.restore();
@@ -120,7 +114,8 @@ class _DesktopTitlebarState extends State<DesktopTitlebar> with WindowListener {
 
   Future<void> _handleMaximizeOrFullscreen() async {
     try {
-      if (!kIsWeb && (Platform.isWindows || Platform.isLinux || Platform.isMacOS)) {
+      if (!kIsWeb &&
+          (Platform.isWindows || Platform.isLinux || Platform.isMacOS)) {
         if (_isFullScreen) {
           await windowManager.setFullScreen(false);
           if (mounted) setState(() => _isFullScreen = false);
@@ -134,13 +129,11 @@ class _DesktopTitlebarState extends State<DesktopTitlebar> with WindowListener {
             if (mounted) setState(() => _isMaximized = true);
           }
         }
-      } else {
-        if (mounted) {
-          setState(() {
-            _isMaximized = !_isMaximized;
-            _isFullScreen = _isMaximized;
-          });
-        }
+      } else if (mounted) {
+        setState(() {
+          _isMaximized = !_isMaximized;
+          _isFullScreen = _isMaximized;
+        });
       }
     } catch (e) {
       debugPrint('[Titlebar] Maximize/Fullscreen error: $e');
@@ -152,7 +145,8 @@ class _DesktopTitlebarState extends State<DesktopTitlebar> with WindowListener {
 
   Future<void> _handleClose() async {
     try {
-      if (!kIsWeb && (Platform.isWindows || Platform.isLinux || Platform.isMacOS)) {
+      if (!kIsWeb &&
+          (Platform.isWindows || Platform.isLinux || Platform.isMacOS)) {
         await windowManager.close();
       } else {
         await SystemNavigator.pop();
@@ -165,126 +159,143 @@ class _DesktopTitlebarState extends State<DesktopTitlebar> with WindowListener {
     }
   }
 
-  Widget _buildClockWidget() {
-    return DesktopLiveClock(
-      builder: (context, now) {
-        final dateStr = DateFormat('EEE, d MMM').format(now);
-        final timeStr = DateFormat('hh:mm a').format(now);
+  Widget _buildLeftCluster({required double totalWidth}) {
+    final compactClock = totalWidth < 760;
+    final showSyncPill = totalWidth >= 640;
 
-        return Container(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-          decoration: BoxDecoration(
-            color: AxisColors.surfaceLowest,
-            borderRadius: BorderRadius.circular(6),
-            border: Border.all(
-              color: AxisColors.borderSubtle,
-              width: 1,
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        if (widget.onToggleSidebar != null)
+          Padding(
+            padding: const EdgeInsets.only(left: 10.0),
+            child: DesktopSidebarToggleButton(
+              isSidebarVisible: widget.isSidebarVisible,
+              onToggle: widget.onToggleSidebar!,
             ),
+          ),
+        Padding(
+          padding: EdgeInsets.only(
+            left: widget.onToggleSidebar != null ? 10.0 : 16.0,
+            right: 8.0,
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(
-                Icons.calendar_today_rounded,
-                size: 11,
-                color: AxisColors.secondary,
-              ),
-              const SizedBox(width: 5),
-              Text(
-                dateStr,
-                style: AxisFonts.spaceGrotesk(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w600,
-                  color: AxisColors.textHigh,
-                ),
-              ),
-              const SizedBox(width: 6),
               Container(
-                width: 1,
-                height: 10,
-                color: AxisColors.borderSubtle,
-              ),
-              const SizedBox(width: 6),
-              const Icon(
-                Icons.schedule_rounded,
-                size: 11,
-                color: AxisColors.primarySoft,
-              ),
-              const SizedBox(width: 4),
-              Text(
-                timeStr,
-                style: AxisFonts.spaceGrotesk(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w700,
-                  color: AxisColors.primarySoft,
-                  letterSpacing: 0.5,
+                width: 24,
+                height: 24,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(6),
+                  boxShadow: [
+                    BoxShadow(
+                      color: AxisColors.primary.withValues(alpha: 0.35),
+                      blurRadius: 6,
+                      spreadRadius: 1,
+                    ),
+                  ],
                 ),
-              ),
-            ],
-          ),
-        );
-      },
-    );
-  }
-
-  Widget _buildOmnibarTrigger() {
-    return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: widget.onOpenOmnibar,
-        child: Container(
-          height: 30,
-          padding: const EdgeInsets.symmetric(horizontal: 10),
-          decoration: BoxDecoration(
-            color: AxisColors.surfaceLowest,
-            borderRadius: BorderRadius.circular(6),
-            border: Border.all(
-              color: AxisColors.borderSubtle,
-              width: 1,
-            ),
-          ),
-          child: Row(
-            children: [
-              const Icon(
-                Icons.search_rounded,
-                size: 14,
-                color: AxisColors.textDim,
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(6),
+                  child: Image.asset('assets/logo.png', fit: BoxFit.contain),
+                ),
               ),
               const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  LocaleService().isArabic
-                      ? 'ابحث في المهام، المشاريع، العادات، أو اكتب أمراً...'
-                      : 'Search tasks, projects, habits, telemetry, or enter command...',
-                  overflow: TextOverflow.ellipsis,
-                  style: AxisFonts.getFont(
-                    'Geist',
-                    fontSize: 11,
-                    color: AxisColors.textDim,
-                  ),
-                ),
-              ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-                decoration: BoxDecoration(
-                  color: AxisColors.surfaceHighest.withValues(alpha: 0.5),
-                  borderRadius: BorderRadius.circular(4),
-                  border: Border.all(color: AxisColors.borderSubtle, width: 1),
-                ),
-                child: Text(
-                  'Ctrl + K',
-                  style: AxisFonts.spaceGrotesk(
-                    fontSize: 9,
-                    fontWeight: FontWeight.w600,
-                    color: AxisColors.textMuted,
-                  ),
+              Text(
+                'AXIS',
+                style: AxisFonts.spaceGrotesk(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: 1.2,
+                  color: AxisColors.textHigh,
                 ),
               ),
             ],
           ),
         ),
+        Container(
+          width: 1,
+          height: 16,
+          margin: const EdgeInsets.symmetric(horizontal: 6),
+          color: AxisColors.borderSubtle,
+        ),
+        DesktopTitlebarClock(compact: compactClock),
+        if (showSyncPill) ...[
+          const SizedBox(width: 8),
+          const DesktopTitlebarSyncPill(),
+        ],
+      ],
+    );
+  }
+
+  Widget _buildWindowControls() {
+    return SizedBox(
+      height: DesktopLayout.titlebarHeight,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Tooltip(
+            message: 'Minimize',
+            waitDuration: const Duration(milliseconds: 300),
+            child: WindowCaptionButton.minimize(
+              brightness: Brightness.dark,
+              onPressed: _handleMinimize,
+            ),
+          ),
+          Tooltip(
+            message: (_isMaximized || _isFullScreen)
+                ? 'Restore'
+                : 'Maximize / Fullscreen',
+            waitDuration: const Duration(milliseconds: 300),
+            child: (_isMaximized || _isFullScreen)
+                ? WindowCaptionButton.unmaximize(
+                    brightness: Brightness.dark,
+                    onPressed: _handleMaximizeOrFullscreen,
+                  )
+                : WindowCaptionButton.maximize(
+                    brightness: Brightness.dark,
+                    onPressed: _handleMaximizeOrFullscreen,
+                  ),
+          ),
+          Tooltip(
+            message: 'Exit',
+            waitDuration: const Duration(milliseconds: 300),
+            child: WindowCaptionButton.close(
+              brightness: Brightness.dark,
+              onPressed: _handleClose,
+            ),
+          ),
+        ],
       ),
+    );
+  }
+
+  Widget _buildTerminalBanner() {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        const Icon(
+          Icons.shield_outlined,
+          size: 13,
+          color: AxisColors.primarySoft,
+        ),
+        const SizedBox(width: 6),
+        Flexible(
+          child: Text(
+            'OPERATOR ACCESS TERMINAL // POWERSYNC GATEWAY',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: AxisFonts.spaceGrotesk(
+              fontSize: 10,
+              fontWeight: FontWeight.w700,
+              color: AxisColors.textMuted,
+              letterSpacing: 1.2,
+            ),
+          ),
+        ),
+      ],
     );
   }
 
@@ -300,299 +311,78 @@ class _DesktopTitlebarState extends State<DesktopTitlebar> with WindowListener {
         decoration: const BoxDecoration(
           color: AxisColors.canvasBase,
           border: Border(
-            bottom: BorderSide(
-              color: AxisColors.borderSubtle,
-              width: 1.0,
-            ),
+            bottom: BorderSide(color: AxisColors.borderSubtle, width: 1.0),
           ),
         ),
         child: LayoutBuilder(
           builder: (context, constraints) {
-          final totalWidth = constraints.maxWidth;
-          final canCenterGlobally = totalWidth >= 1150;
+            final totalWidth = constraints.maxWidth;
+            final canCenterGlobally = totalWidth >= 1200;
 
-          return Stack(
-            fit: StackFit.expand,
-            children: [
-              // 1. Edge-to-edge draggable window title bar background with double-click maximize/restore
-              Positioned.fill(
-                child: GestureDetector(
-                  behavior: HitTestBehavior.translucent,
-                  onDoubleTap: _handleMaximizeOrFullscreen,
-                  child: const DragToMoveArea(
-                    child: SizedBox.expand(),
+            return Stack(
+              fit: StackFit.expand,
+              children: [
+                Positioned.fill(
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.translucent,
+                    onDoubleTap: _handleMaximizeOrFullscreen,
+                    child: const DragToMoveArea(child: SizedBox.expand()),
                   ),
                 ),
-              ),
-
-              // 2. Left Cluster: Logo + AXIS + Separator + Clock + Sync Status (Pinned to Left: 0)
-              Positioned(
-                left: 0,
-                top: 0,
-                bottom: 0,
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                    // Brand Logo & Title
-                    Padding(
-                      padding: const EdgeInsets.only(left: 16.0, right: 8.0),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Container(
-                            width: 24,
-                            height: 24,
-                            decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(6),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: AxisColors.primary.withValues(alpha: 0.35),
-                                  blurRadius: 6,
-                                  spreadRadius: 1,
-                                ),
-                              ],
-                            ),
-                            child: ClipRRect(
-                              borderRadius: BorderRadius.circular(6),
-                              child: Image.asset(
-                                'assets/logo.png',
-                                fit: BoxFit.contain,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          Text(
-                            'AXIS',
-                            style: AxisFonts.spaceGrotesk(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w800,
-                              letterSpacing: 1.2,
-                              color: AxisColors.textHigh,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-
-                    // Separator Divider
-                    Container(
-                      width: 1,
-                      height: 16,
-                      margin: const EdgeInsets.symmetric(horizontal: 6),
-                      color: AxisColors.borderSubtle,
-                    ),
-
-                    // Dynamic Clock Widget
-                    _buildClockWidget(),
-                    const SizedBox(width: 8),
-
-                    // Sync Status Pill
-                    ValueListenableBuilder<bool>(
-                      valueListenable: AuthService().sessionExpiredNotifier,
-                      builder: (context, isExpired, _) {
-                        return ValueListenableBuilder<bool>(
-                          valueListenable: AuthService().authStateNotifier,
-                          builder: (context, isAuthState, _) {
-                            return ValueListenableBuilder<bool>(
-                              valueListenable: NetworkService().isOnlineNotifier,
-                              builder: (context, isOnline, _) {
-                                return StreamBuilder<SyncStatus>(
-                                  stream: isDatabaseInitialized
-                                      ? db.statusStream
-                                      : const Stream<SyncStatus>.empty(),
-                                  initialData:
-                                      isDatabaseInitialized ? db.currentStatus : null,
-                                  builder: (context, snapshot) {
-                                    final syncStatus = snapshot.data;
-                                    final hasDb = isDatabaseInitialized;
-                                    final isDbConnected =
-                                        syncStatus?.connected ?? (hasDb && db.connected);
-                                    final isDbConnecting =
-                                        syncStatus?.connecting ?? false;
-                                    final hasSyncError = syncStatus?.anyError != null;
-                                    final isAuth =
-                                        isAuthState || AuthService().isAuthenticated;
-
-                                    if (!Platform.environment.containsKey('FLUTTER_TEST') &&
-                                        isOnline &&
-                                        hasDb &&
-                                        isAuth &&
-                                        !isExpired &&
-                                        !isDbConnected &&
-                                        !isDbConnecting &&
-                                        !hasSyncError) {
-                                      unawaited(ensurePowerSyncConnected());
-                                    }
-
-                                    final String label;
-                                    final Color chipColor;
-                                    if (!isOnline) {
-                                      label = 'OFFLINE';
-                                      chipColor = AxisColors.warning;
-                                    } else if (isExpired) {
-                                      label = 'EXPIRED';
-                                      chipColor = AxisColors.error;
-                                    } else if (!hasDb || !isAuth) {
-                                      label = 'ONLINE';
-                                      chipColor = AxisColors.tertiary;
-                                    } else if (hasSyncError) {
-                                      label = 'SYNC ERR';
-                                      chipColor = AxisColors.error;
-                                    } else if (isDbConnected) {
-                                      label = 'SYNCED';
-                                      chipColor = AxisColors.tertiary;
-                                    } else if (isDbConnecting) {
-                                      label = 'SYNCING';
-                                      chipColor = AxisColors.secondary;
-                                    } else {
-                                      label = 'LOCAL';
-                                      chipColor = AxisColors.warning;
-                                    }
-
-                                    return MouseRegion(
-                                      cursor: SystemMouseCursors.click,
-                                      child: GestureDetector(
-                                        onTap: () {
-                                          if (isOnline && isExpired) {
-                                            final router = GoRouter.maybeOf(context);
-                                            AuthService().trySilentReAuthWithSavedCredentials().then((ok) {
-                                              if (ok) {
-                                                ensurePowerSyncConnected(forceReconnect: true);
-                                              } else {
-                                                router?.go('/auth');
-                                              }
-                                            });
-                                            return;
-                                          }
-                                          unawaited(
-                                            ensurePowerSyncConnected(
-                                              forceReconnect: true,
-                                            ),
-                                          );
-                                          unawaited(
-                                            FriendRepository().syncAllFriendData(),
-                                          );
-                                        },
-                                        child: TelemetryChip(
-                                          label: label,
-                                          dotColor: chipColor,
-                                          color: chipColor,
-                                          padding: const EdgeInsets.symmetric(
-                                            horizontal: 7,
-                                            vertical: 2,
-                                          ),
-                                        ),
-                                      ),
-                                    );
-                                  },
-                                );
-                              },
-                            );
-                          },
-                        );
-                      },
-                    ),
-                  ],
-                ),
-              ),
-
-              // 3. Center Cluster: Omnibar Search Trigger or Terminal Status Banner
-              if (widget.onOpenOmnibar != null) ...[
-                if (canCenterGlobally)
-                  Center(
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 400),
-                      child: _buildOmnibarTrigger(),
-                    ),
-                  )
-                else
+                if (canCenterGlobally) ...[
                   Positioned(
-                    left: 375,
-                    right: 145,
-                    top: 7,
-                    bottom: 7,
-                    child: Center(
+                    left: 0,
+                    top: 0,
+                    bottom: 0,
+                    child: _buildLeftCluster(totalWidth: totalWidth),
+                  ),
+                  if (widget.onOpenOmnibar != null)
+                    Center(
                       child: ConstrainedBox(
                         constraints: const BoxConstraints(maxWidth: 400),
-                        child: _buildOmnibarTrigger(),
-                      ),
-                    ),
-                  ),
-              ] else ...[
-                Center(
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(
-                        Icons.shield_outlined,
-                        size: 13,
-                        color: AxisColors.primarySoft,
-                      ),
-                      const SizedBox(width: 6),
-                      Text(
-                        'OPERATOR ACCESS TERMINAL // POWERSYNC GATEWAY',
-                        style: AxisFonts.spaceGrotesk(
-                          fontSize: 10,
-                          fontWeight: FontWeight.w700,
-                          color: AxisColors.textMuted,
-                          letterSpacing: 1.2,
+                        child: DesktopTitlebarOmnibarTrigger(
+                          onTap: widget.onOpenOmnibar!,
                         ),
                       ),
+                    )
+                  else
+                    Center(child: _buildTerminalBanner()),
+                  Positioned(
+                    right: 0,
+                    top: 0,
+                    bottom: 0,
+                    child: _buildWindowControls(),
+                  ),
+                ] else
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      _buildLeftCluster(totalWidth: totalWidth),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: widget.onOpenOmnibar != null
+                            ? (totalWidth >= 560
+                                ? Center(
+                                    child: ConstrainedBox(
+                                      constraints:
+                                          const BoxConstraints(maxWidth: 400),
+                                      child: DesktopTitlebarOmnibarTrigger(
+                                        onTap: widget.onOpenOmnibar!,
+                                      ),
+                                    ),
+                                  )
+                                : const SizedBox.shrink())
+                            : Center(child: _buildTerminalBanner()),
+                      ),
+                      const SizedBox(width: 10),
+                      _buildWindowControls(),
                     ],
                   ),
-                ),
               ],
-
-              // 4. Right Cluster: Window Control Buttons PINNED FLUSH TO TOP-RIGHT CORNER (right: 0)
-              Positioned(
-                right: 0,
-                top: 0,
-                bottom: 0,
-                child: SizedBox(
-                  height: DesktopLayout.titlebarHeight,
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Tooltip(
-                        message: 'Minimize',
-                        waitDuration: const Duration(milliseconds: 300),
-                        child: WindowCaptionButton.minimize(
-                          brightness: Brightness.dark,
-                          onPressed: _handleMinimize,
-                        ),
-                      ),
-                      Tooltip(
-                        message: (_isMaximized || _isFullScreen) ? 'Restore' : 'Maximize / Fullscreen',
-                        waitDuration: const Duration(milliseconds: 300),
-                        child: (_isMaximized || _isFullScreen)
-                            ? WindowCaptionButton.unmaximize(
-                                brightness: Brightness.dark,
-                                onPressed: _handleMaximizeOrFullscreen,
-                              )
-                            : WindowCaptionButton.maximize(
-                                brightness: Brightness.dark,
-                                onPressed: _handleMaximizeOrFullscreen,
-                              ),
-                      ),
-                      Tooltip(
-                        message: 'Exit',
-                        waitDuration: const Duration(milliseconds: 300),
-                        child: WindowCaptionButton.close(
-                          brightness: Brightness.dark,
-                          onPressed: _handleClose,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ],
-          );
-        },
+            );
+          },
+        ),
       ),
-    ),
     );
   }
 }

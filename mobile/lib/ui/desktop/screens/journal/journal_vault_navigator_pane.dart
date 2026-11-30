@@ -258,111 +258,138 @@ class JournalVaultNavigatorPane extends StatelessWidget {
                   );
                 }
 
+                // Root cause: DesktopScrollBehavior adds a second implicit
+                // RawScrollbar when a ListView specifies a controller inside
+                // an explicit Scrollbar; disable implicit scrollbars here.
                 return Scrollbar(
                   controller: vaultScrollController,
                   thumbVisibility: true,
-                  child: ListView.builder(
-                    controller: vaultScrollController,
-                    padding: const EdgeInsetsDirectional.only(end: 6),
-                    itemCount: filtered.length,
-                    itemBuilder: (context, index) {
-                      final n = filtered[index];
-                      final isSelected = selectedNote?.id == n.id;
-                      final displayTitle = n.title.isEmpty ? (isArabic ? 'بلا عنوان' : 'Untitled') : n.title;
-                      return GestureDetector(
-                        onTap: () => onSelectNote(n),
-                        child: Container(
-                          margin: const EdgeInsets.symmetric(vertical: 2),
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                          decoration: BoxDecoration(
-                            color: isSelected ? AxisColors.primary.withValues(alpha: 0.16) : Colors.transparent,
-                            borderRadius: BorderRadius.circular(6),
-                            border: Border.all(
-                              color: isSelected ? AxisColors.primary : Colors.transparent,
-                              width: 1,
+                  child: ScrollConfiguration(
+                    behavior: ScrollConfiguration.of(context)
+                        .copyWith(scrollbars: false),
+                    child: ListView.builder(
+                      controller: vaultScrollController,
+                      padding: const EdgeInsetsDirectional.only(end: 6),
+                      itemCount: filtered.length,
+                      itemBuilder: (context, index) {
+                        final n = filtered[index];
+                        final isSelected = selectedNote?.id == n.id;
+                        final displayTitle = n.title.isEmpty
+                            ? (isArabic ? 'بلا عنوان' : 'Untitled')
+                            : n.title;
+                        final senderHandle = (n.senderUsername ?? '')
+                            .trim()
+                            .replaceFirst(RegExp(r'^@+'), '')
+                            .trim();
+                        return GestureDetector(
+                          onTap: () => onSelectNote(n),
+                          child: Container(
+                            margin: const EdgeInsets.symmetric(vertical: 2),
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 10, vertical: 8),
+                            decoration: BoxDecoration(
+                              color: isSelected
+                                  ? AxisColors.primary.withValues(alpha: 0.16)
+                                  : Colors.transparent,
+                              borderRadius: BorderRadius.circular(6),
+                              border: Border.all(
+                                color: isSelected
+                                    ? AxisColors.primary
+                                    : Colors.transparent,
+                                width: 1,
+                              ),
+                            ),
+                            child: Row(
+                              children: [
+                                Icon(
+                                  n.pinned
+                                      ? Icons.push_pin_rounded
+                                      : (n.category == 'journal'
+                                          ? Icons.book_outlined
+                                          : Icons.description_outlined),
+                                  size: 15,
+                                  color: n.pinned
+                                      ? AxisColors.secondary
+                                      : (isSelected
+                                          ? AxisColors.secondary
+                                          : AxisColors.textDim),
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(
+                                    displayTitle,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: AxisFonts.getFont(
+                                      'Geist',
+                                      fontSize: 12,
+                                      fontWeight: isSelected
+                                          ? FontWeight.w600
+                                          : FontWeight.w400,
+                                      color: isSelected
+                                          ? AxisColors.textHigh
+                                          : AxisColors.textMuted,
+                                    ),
+                                  ),
+                                ),
+                                if (n.category.isNotEmpty &&
+                                    n.category != 'general' &&
+                                    n.category != 'journal') ...[
+                                  const SizedBox(width: 6),
+                                  _buildCompactTag(
+                                    label: n.category,
+                                    bg: AxisColors.surfaceHigh,
+                                    fg: AxisColors.textMuted,
+                                    borderColor: AxisColors.borderSubtle,
+                                  ),
+                                ],
+                                if (senderHandle.isNotEmpty) ...[
+                                  const SizedBox(width: 6),
+                                  _buildCompactTag(
+                                    label: '@$senderHandle',
+                                    bg: AxisColors.primarySoft.withValues(alpha: 0.16),
+                                    fg: AxisColors.primarySoft,
+                                  ),
+                                ],
+                              ],
                             ),
                           ),
-                          child: Row(
-                            children: [
-                              Icon(
-                                n.pinned
-                                    ? Icons.push_pin_rounded
-                                    : (n.category == 'journal' ? Icons.book_outlined : Icons.description_outlined),
-                                size: 15,
-                                color: n.pinned
-                                    ? AxisColors.secondary
-                                    : (isSelected ? AxisColors.secondary : AxisColors.textDim),
-                              ),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: Text(
-                                  displayTitle,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: AxisFonts.getFont(
-                                    'Geist',
-                                    fontSize: 12,
-                                    fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
-                                    color: isSelected ? AxisColors.textHigh : AxisColors.textMuted,
-                                  ),
-                                ),
-                              ),
-                              if (n.category.isNotEmpty && n.category != 'general' && n.category != 'journal') ...[
-                                const SizedBox(width: 6),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                                  decoration: BoxDecoration(
-                                    color: AxisColors.surfaceHigh,
-                                    borderRadius: BorderRadius.circular(4),
-                                    border: Border.all(color: AxisColors.borderSubtle, width: 0.8),
-                                  ),
-                                  child: Text(
-                                    n.category,
-                                    style: AxisFonts.spaceGrotesk(
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w600,
-                                      color: AxisColors.textMuted,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                              if ((n.senderUsername ?? '')
-                                  .trim()
-                                  .replaceFirst(RegExp(r'^@+'), '')
-                                  .trim()
-                                  .isNotEmpty) ...[
-                                const SizedBox(width: 6),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                  decoration: BoxDecoration(
-                                    color: AxisColors.primarySoft.withValues(alpha: 0.16),
-                                    borderRadius: BorderRadius.circular(4),
-                                  ),
-                                  child: Text(
-                                    '@${(n.senderUsername ?? '').trim().replaceFirst(RegExp(r'^@+'), '').trim()}',
-                                    style: AxisFonts.spaceGrotesk(
-                                      fontSize: 10,
-                                      fontWeight: FontWeight.w600,
-                                      color: AxisColors.primarySoft,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ],
-                          ),
-                        ),
-                      );
-                    },
+                        );
+                      },
+                    ),
                   ),
                 );
               },
             ),
           ),
           const SizedBox(height: 12),
-
-          // Mini Streak Calendar
           const JournalDeckStreakCalendar(),
         ],
+      ),
+    );
+  }
+
+  Widget _buildCompactTag({
+    required String label,
+    required Color bg,
+    required Color fg,
+    Color? borderColor,
+  }) {
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 84),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+        decoration: BoxDecoration(
+          color: bg,
+          borderRadius: BorderRadius.circular(4),
+          border: borderColor != null ? Border.all(color: borderColor, width: 0.8) : null,
+        ),
+        child: Text(
+          label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: AxisFonts.spaceGrotesk(fontSize: 10.5, fontWeight: FontWeight.w600, color: fg),
+        ),
       ),
     );
   }

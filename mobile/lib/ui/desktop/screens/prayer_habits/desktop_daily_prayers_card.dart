@@ -46,26 +46,46 @@ class DesktopDailyPrayersCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          SectionHeader(
-            title: isArabic ? 'الصلوات اليومية' : 'Daily Prayers',
-            trailing: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TelemetryChip(
-                  label: _resolveLocationLabel(context),
-                  icon: Icons.location_on_rounded,
-                  color: AxisColors.secondary,
-                ),
-                const SizedBox(width: 8),
-                GhostButton(
-                  label: isArabic ? 'الإعدادات' : 'Settings',
-                  icon: Icons.tune_rounded,
-                  height: 28,
-                  padding: const EdgeInsets.symmetric(horizontal: 8),
-                  onPressed: onShowSettings,
-                ),
-              ],
-            ),
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final trailingControls = Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  TelemetryChip(
+                    label: _resolveLocationLabel(context),
+                    icon: Icons.location_on_rounded,
+                    color: AxisColors.secondary,
+                  ),
+                  GhostButton(
+                    label: isArabic ? 'الإعدادات' : 'Settings',
+                    icon: Icons.tune_rounded,
+                    height: 28,
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    onPressed: onShowSettings,
+                  ),
+                ],
+              );
+
+              if (constraints.maxWidth < 400) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    SectionHeader(
+                      title: isArabic ? 'الصلوات اليومية' : 'Daily Prayers',
+                      padding: const EdgeInsets.only(bottom: 6),
+                    ),
+                    trailingControls,
+                  ],
+                );
+              }
+
+              return SectionHeader(
+                title: isArabic ? 'الصلوات اليومية' : 'Daily Prayers',
+                trailing: trailingControls,
+              );
+            },
           ),
           const SizedBox(height: 8),
           Expanded(

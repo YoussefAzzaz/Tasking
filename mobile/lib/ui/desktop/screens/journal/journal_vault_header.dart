@@ -64,115 +64,151 @@ class JournalVaultHeader extends StatelessWidget {
                 : (isAr ? 'الخزينة وملاحظات البنية البرمجية' : 'Vault & Architecture Notes')));
 
     final telemetryText = isAr
-        ? '■ $words كلمة  ·  ⏱ ~$readTime د قراءة تقريباً'
-        : '■ $words words  ·  ⏱ ~$readTime min read';
+        ? '$words كلمة  ·  ~$readTime د قراءة تقريباً'
+        : '$words words  ·  ~$readTime min read';
 
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      crossAxisAlignment: CrossAxisAlignment.end,
+    final titleBlock = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
       children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Row(
-                children: [
-                  Text(
-                    breadcrumbPrefix,
-                    style: AxisFonts.spaceGrotesk(
-                      fontSize: 11,
-                      letterSpacing: 0.6,
-                      color: AxisColors.textDim,
-                    ),
-                  ),
-                  Flexible(
-                    child: Text(
-                      breadcrumbTail,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AxisFonts.spaceGrotesk(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600,
-                        letterSpacing: 0.6,
-                        color: AxisColors.secondary,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 4),
-              Text(
-                titleText,
+        Row(
+          children: [
+            Flexible(
+              child: Text(
+                breadcrumbPrefix,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: AxisFonts.spaceGrotesk(
-                  fontSize: 22,
-                  fontWeight: FontWeight.w700,
-                  color: AxisColors.textHigh,
+                  fontSize: 11,
+                  letterSpacing: 0.6,
+                  color: AxisColors.textDim,
                 ),
               ),
-              const SizedBox(height: 4),
-              Text(
+            ),
+            Flexible(
+              child: Text(
+                breadcrumbTail,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AxisFonts.spaceGrotesk(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                  letterSpacing: 0.6,
+                  color: AxisColors.secondary,
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 4),
+        Text(
+          titleText,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: AxisFonts.spaceGrotesk(
+            fontSize: 22,
+            fontWeight: FontWeight.w700,
+            color: AxisColors.textHigh,
+          ),
+        ),
+        const SizedBox(height: 4),
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.notes_rounded, size: 12, color: AxisColors.textMuted),
+            const SizedBox(width: 4),
+            Flexible(
+              child: Text(
                 telemetryText,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
                 style: AxisFonts.spaceGrotesk(
                   fontSize: 11,
                   color: AxisColors.textMuted,
                 ),
               ),
-            ],
-          ),
-        ),
-        const SizedBox(width: 16),
-        Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (isEditing) ...[
-              if (onShareSelectedNote != null) ...[
-                GhostButton(
-                  label: isAr ? 'مشاركة' : 'Share',
-                  icon: Icons.ios_share_rounded,
-                  color: AxisColors.secondary,
-                  borderColor: AxisColors.secondary.withValues(alpha: 0.35),
-                  onPressed: onShareSelectedNote!,
-                ),
-                const SizedBox(width: 8),
-              ],
-              GhostButton(
-                label: note.pinned
-                    ? (isAr ? 'مثبت' : 'Pinned')
-                    : (isAr ? 'تثبيت' : 'Pin'),
-                icon: note.pinned ? Icons.push_pin_rounded : Icons.push_pin_outlined,
-                color: note.pinned ? AxisColors.secondary : null,
-                borderColor: note.pinned ? AxisColors.secondary.withValues(alpha: 0.5) : null,
-                onPressed: onTogglePin,
-              ),
-              const SizedBox(width: 8),
-              GhostButton(
-                label: isAr ? 'حذف' : 'Delete',
-                icon: Icons.delete_outline_rounded,
-                color: AxisColors.priorityHigh,
-                borderColor: AxisColors.priorityHigh.withValues(alpha: 0.3),
-                onPressed: onDeleteSelectedNote,
-              ),
-              const SizedBox(width: 8),
-              GhostButton(
-                label: isAr ? 'تصدير .md' : 'Export .md',
-                icon: Icons.file_download_outlined,
-                onPressed: onExportMarkdown,
-              ),
-              const SizedBox(width: 8),
-            ],
-            AccentButton(
-              label: AppLocalizations.of(context).isArabic
-                  ? (activeTab == 'journal' ? 'يومية جديدة' : 'ملاحظة جديدة')
-                  : (activeTab == 'journal' ? 'New Journal' : 'New Note'),
-              icon: Icons.add_rounded,
-              onPressed: () => onStartNewEntry(activeTab),
             ),
           ],
         ),
       ],
+    );
+
+    final actionButtons = Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        if (isEditing) ...[
+          if (onShareSelectedNote != null)
+            GhostButton(
+              label: isAr ? 'مشاركة' : 'Share',
+              icon: Icons.ios_share_rounded,
+              color: AxisColors.secondary,
+              borderColor: AxisColors.secondary.withValues(alpha: 0.35),
+              onPressed: onShareSelectedNote!,
+            ),
+          GhostButton(
+            label: note.pinned
+                ? (isAr ? 'مثبت' : 'Pinned')
+                : (isAr ? 'تثبيت' : 'Pin'),
+            icon: note.pinned ? Icons.push_pin_rounded : Icons.push_pin_outlined,
+            color: note.pinned ? AxisColors.secondary : null,
+            borderColor:
+                note.pinned ? AxisColors.secondary.withValues(alpha: 0.5) : null,
+            onPressed: onTogglePin,
+          ),
+          GhostButton(
+            label: isAr ? 'حذف' : 'Delete',
+            icon: Icons.delete_outline_rounded,
+            color: AxisColors.priorityHigh,
+            borderColor: AxisColors.priorityHigh.withValues(alpha: 0.3),
+            onPressed: onDeleteSelectedNote,
+          ),
+          GhostButton(
+            label: isAr ? 'تصدير .md' : 'Export .md',
+            icon: Icons.file_download_outlined,
+            onPressed: onExportMarkdown,
+          ),
+        ],
+        AccentButton(
+          label: isAr
+              ? (activeTab == 'journal' ? 'يومية جديدة' : 'ملاحظة جديدة')
+              : (activeTab == 'journal' ? 'New Journal' : 'New Note'),
+          icon: Icons.add_rounded,
+          onPressed: () => onStartNewEntry(activeTab),
+        ),
+      ],
+    );
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        // Root cause: placing title + 5 action buttons in a single horizontal
+        // Row caused RenderFlex overflow whenever a note was selected on a
+        // shrunk window. Below 780px we stack actions beneath the header.
+        if (constraints.maxWidth < 780) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              titleBlock,
+              const SizedBox(height: 10),
+              actionButtons,
+            ],
+          );
+        }
+
+        return Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            Expanded(child: titleBlock),
+            const SizedBox(width: 16),
+            Flexible(
+              flex: 0,
+              child: actionButtons,
+            ),
+          ],
+        );
+      },
     );
   }
 }

@@ -13,12 +13,14 @@ class TaskTagPickerSheet extends StatefulWidget {
     required this.selectedTags,
     required this.onToggleTag,
     required this.onAddTag,
+    this.isDesktop = false,
   });
 
   final List<String> existingTags;
   final Set<String> selectedTags;
   final ValueChanged<String> onToggleTag;
   final ValueChanged<String> onAddTag;
+  final bool isDesktop;
 
   static Future<void> show({
     required BuildContext context,
@@ -26,8 +28,30 @@ class TaskTagPickerSheet extends StatefulWidget {
     required Set<String> selectedTags,
     required ValueChanged<String> onToggleTag,
     required ValueChanged<String> onAddTag,
+    bool isDesktop = false,
   }) {
     FocusManager.instance.primaryFocus?.unfocus();
+    if (isDesktop) {
+      return showDialog<void>(
+        context: context,
+        barrierColor: Colors.black.withValues(alpha: 0.65),
+        builder: (_) => Dialog(
+          backgroundColor: Colors.transparent,
+          insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 440),
+            child: TaskTagPickerSheet(
+              existingTags: existingTags,
+              selectedTags: selectedTags,
+              onToggleTag: onToggleTag,
+              onAddTag: onAddTag,
+              isDesktop: true,
+            ),
+          ),
+        ),
+      );
+    }
+
     return showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -37,6 +61,7 @@ class TaskTagPickerSheet extends StatefulWidget {
         selectedTags: selectedTags,
         onToggleTag: onToggleTag,
         onAddTag: onAddTag,
+        isDesktop: false,
       ),
     );
   }
@@ -156,12 +181,14 @@ class _TaskTagPickerSheetState extends State<TaskTagPickerSheet> {
       accentColor: AxisColors.primary,
       icon: Icons.label_outline_rounded,
       actionLabel: isArabic ? 'تم' : 'Done',
+      isDesktop: widget.isDesktop,
       onClose: () => Navigator.of(context).pop(),
       searchBar: PickerSearchField(
         key: const ValueKey('tag_picker_search_field'),
         controller: _searchController,
         focusNode: _searchFocusNode,
         accentColor: AxisColors.primary,
+        autofocus: widget.isDesktop,
         hintText: isArabic
             ? 'ابحث أو اكتب اسماً لإنشاء وسم...'
             : 'Search or create tag...',
