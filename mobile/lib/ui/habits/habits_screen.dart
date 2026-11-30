@@ -63,13 +63,13 @@ class _HabitsScreenState extends State<HabitsScreen> {
           side: const BorderSide(color: AxisColors.borderPrimary),
         ),
         title: Text(
-          context.isArabic ? 'إعادة تعيين سلسلة العادات؟' : 'Reset Habit Streak?',
+          context.isArabic ? 'إعادة تعيين استمرارية العادات؟' : 'Reset Habit Consistency?',
           style: const TextStyle(color: AxisColors.textHigh),
         ),
         content: Text(
           context.isArabic
-              ? 'سيؤدي هذا إلى إعادة تعيين سلسلة عاداتك الحالية إلى 0 يوم. سيتم الاحتفاظ بجميع العادات.'
-              : 'This will reset your current habit streak to 0 days. All habit definitions will be preserved.',
+              ? 'سيؤدي هذا إلى إعادة تعيين استمرارية عاداتك الحالية إلى 0 يوم. سيتم الاحتفاظ بجميع العادات.'
+              : 'This will reset your current habit consistency to 0 days. All habit definitions will be preserved.',
           style: const TextStyle(color: AxisColors.textMuted),
         ),
         actions: [
@@ -97,8 +97,8 @@ class _HabitsScreenState extends State<HabitsScreen> {
         SnackBar(
           content: Text(
             context.isArabic
-                ? 'تمت إعادة تعيين سلسلة العادات إلى 0 يوم'
-                : 'Habit streak has been reset to 0 days',
+                ? 'تمت إعادة تعيين استمرارية العادات إلى 0 يوم'
+                : 'Habit consistency has been reset to 0 days',
           ),
           backgroundColor: AxisColors.surfaceLow,
           behavior: SnackBarBehavior.floating,

@@ -144,10 +144,10 @@ class LiveHabitCard extends StatelessWidget {
                       isArabic ? 'حذف "${habit.name}"؟' : 'Delete "${habit.name}"?',
                       style: const TextStyle(color: AxisColors.textHigh),
                     ),
-                    content: Text(
+                      content: Text(
                       isArabic
-                          ? 'سيؤدي هذا إلى حذف العادة وتاريخ تتابعها.'
-                          : 'This will delete the habit and its streak history.',
+                          ? 'سيؤدي هذا إلى حذف العادة وتاريخ استمراريتها.'
+                          : 'This will delete the habit and its consistency history.',
                       style: const TextStyle(color: AxisColors.textMuted),
                     ),
                     actions: [
@@ -315,8 +315,8 @@ class LiveHabitCard extends StatelessWidget {
                                   const SizedBox(width: 2),
                                   Text(
                                     context.isArabic
-                                        ? '${habit.streakDays} ${habit.streakDays == 1 ? 'يوم' : 'أيام'} تتابع'
-                                        : '${habit.streakDays}d streak',
+                                        ? '${habit.streakDays} ${habit.streakDays == 1 ? 'يوم' : 'أيام'} استمرارية'
+                                        : '${habit.streakDays}d consistency',
                                     style: const TextStyle(
                                       fontSize: 11,
                                       color: AxisColors.warning,

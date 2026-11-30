@@ -109,14 +109,17 @@ class _SplashScreenState extends State<SplashScreen>
 
       if (adhan != null) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
+          final pending = AdhanAlarmService().consumeActiveAdhanInfo();
           final ctx = rootNavigatorKey.currentContext;
-          if (ctx != null && !AdhanAlarmService().isFullScreenAlarmShowing) {
+          if (pending != null &&
+              ctx != null &&
+              !AdhanAlarmService().isFullScreenAlarmShowing) {
             AdhanFullScreenAlarm.show(
               ctx,
-              prayerName: adhan['prayerName'] ?? 'Prayer',
-              prayerNameAr: adhan['prayerNameAr'] ?? 'الصلاة',
-              prayerTime: adhan['prayerTime'] ?? '',
-              prayerId: adhan['prayerId'],
+              prayerName: pending['prayerName'] ?? 'Prayer',
+              prayerNameAr: pending['prayerNameAr'] ?? 'الصلاة',
+              prayerTime: pending['prayerTime'] ?? '',
+              prayerId: pending['prayerId'],
             );
           }
         });

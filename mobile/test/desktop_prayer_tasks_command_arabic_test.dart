@@ -40,7 +40,7 @@ void main() {
       expect(find.text('الصلوات والعادات'), findsOneWidget);
       expect(find.text('متابعة مواقيت الصلوات اليومية وتناسق العادات الشخصية'), findsOneWidget);
       expect(find.text('صلوات اليوم'), findsOneWidget);
-      expect(find.text('تتابع العادات'), findsOneWidget);
+      expect(find.text('الاستمرارية في العادات'), findsOneWidget);
       expect(find.text('نقاط الخبرة اليومية'), findsOneWidget);
       expect(find.text('الصلاة القادمة'), findsOneWidget);
     });
@@ -226,7 +226,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('المهام اليومية'), findsOneWidget);
-      expect(find.text('تتابع العادات'), findsOneWidget);
+      expect(find.text('الاستمرارية في العادات'), findsOneWidget);
       expect(find.text('التركيز اليوم'), findsOneWidget);
       expect(find.text('الصلاة القادمة'), findsOneWidget);
     });
@@ -294,7 +294,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('التتابع وحلقات العادات'), findsOneWidget);
+      expect(find.text('الاستمرارية وحلقات العادات'), findsOneWidget);
       expect(find.text('جديدة'), findsOneWidget);
       expect(find.text('عرض ↗'), findsOneWidget);
     });
@@ -330,7 +330,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text("معاينة المهمة // مسار اليوم"), findsOneWidget);
-      expect(find.text('تعديل'), findsNWidgets(2));
+      expect(find.text('تعديل'), findsOneWidget);
       expect(find.text('إغلاق'), findsOneWidget);
       expect(find.text('إكمال المهمة'), findsOneWidget);
       expect(find.text('قيد التنفيذ'), findsOneWidget);

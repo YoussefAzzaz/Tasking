@@ -161,44 +161,14 @@ class _DesktopTaskPreviewDialogState extends State<DesktopTaskPreviewDialog> wit
                     ),
                   ),
                   const SizedBox(width: 8),
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      if (!isDone) ...[
-                        GhostButton(
-                          key: const ValueKey('desktop_task_preview_share_button'),
-                          label: isArabic ? 'مشاركة' : 'Share',
-                          icon: Icons.ios_share_rounded,
-                          height: 28,
-                          padding: const EdgeInsets.symmetric(horizontal: 10),
-                          color: AxisColors.secondary,
-                          borderColor: AxisColors.secondary.withValues(alpha: 0.35),
-                          onPressed: () => ShareTaskSheet.show(context, _currentTask),
-                        ),
-                        const SizedBox(width: 8),
-                      ],
-                      GhostButton(
-                        label: isArabic ? 'تعديل' : 'Edit',
-                        icon: Icons.edit_outlined,
-                        height: 28,
-                        padding: const EdgeInsets.symmetric(horizontal: 10),
-                        onPressed: () {
-                          Navigator.of(context).pop();
-                          QuickTaskDialog.show(
-                            context,
-                            taskToEdit: _currentTask,
-                            onTaskUpdated: (updatedTask) {
-                              widget.onTaskUpdated?.call(updatedTask);
-                            },
-                          );
-                        },
-                      ),
-                      const SizedBox(width: 8),
-                      IconButton(
-                        icon: const Icon(Icons.close_rounded, size: 20, color: AxisColors.textDim),
-                        onPressed: () => Navigator.of(context).pop(),
-                      ),
-                    ],
+                  IconButton(
+                    tooltip: isArabic ? 'إغلاق' : 'Close',
+                    icon: const Icon(
+                      Icons.close_rounded,
+                      size: 20,
+                      color: AxisColors.textDim,
+                    ),
+                    onPressed: () => Navigator.of(context).pop(),
                   ),
                 ],
               ),
@@ -401,6 +371,7 @@ class _DesktopTaskPreviewDialogState extends State<DesktopTaskPreviewDialog> wit
                 children: [
                   if (!isDone)
                     GhostButton(
+                      key: const ValueKey('desktop_task_preview_share_button'),
                       label: isArabic ? 'مشاركة المهمة' : 'Share Task',
                       icon: Icons.ios_share_rounded,
                       color: AxisColors.secondary,

@@ -18,8 +18,8 @@ class DesktopUpdateCard extends StatefulWidget {
 
 class _DesktopUpdateCardState extends State<DesktopUpdateCard> {
   late final AppUpdateService _service;
-  String _versionStr = '1.3.4';
-  int _buildNumber = 29;
+  String _versionStr = '1.3.5';
+  int _buildNumber = 30;
   bool _isChecking = false;
 
   @override

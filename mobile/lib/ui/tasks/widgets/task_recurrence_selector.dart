@@ -3,26 +3,40 @@ import 'package:axis/core/theme.dart';
 import 'package:axis/core/l10n/app_localizations.dart';
 import 'package:axis/domain/recurrence_engine.dart';
 import 'package:axis/ui/tasks/widgets/task_form_widgets.dart';
+import 'package:axis/ui/tasks/widgets/task_recurrence_chips.dart';
 
-/// Form component for configuring one-time vs weekly repeating tasks with
-/// interactive day-of-week selection (e.g., every Wednesday at 08:30 for 90m).
+/// Supported repeat schedule modes in the task creation/editing form.
+enum TaskRepeatMode { once, daily, weekly }
+
+/// Form component for configuring one-time, daily, or weekly repeating tasks
+/// with interactive day-of-week selection and optional start/end period dates.
 class TaskRecurrenceSelector extends StatelessWidget {
   const TaskRecurrenceSelector({
     super.key,
-    required this.isWeekly,
+    required this.repeatMode,
     required this.selectedWeekdays,
-    required this.onWeeklyChanged,
+    required this.onRepeatModeChanged,
     required this.onToggleWeekday,
+    this.startDate,
+    this.endDate,
+    this.onPickStartDate,
+    this.onPickEndDate,
+    this.onClearEndDate,
     this.otherRecurrenceRule,
     this.onClearOtherRecurrence,
     this.selectedTime,
     this.estimateMin,
   });
 
-  final bool isWeekly;
+  final TaskRepeatMode repeatMode;
   final Set<int> selectedWeekdays;
-  final ValueChanged<bool> onWeeklyChanged;
+  final ValueChanged<TaskRepeatMode> onRepeatModeChanged;
   final ValueChanged<int> onToggleWeekday;
+  final DateTime? startDate;
+  final DateTime? endDate;
+  final VoidCallback? onPickStartDate;
+  final VoidCallback? onPickEndDate;
+  final VoidCallback? onClearEndDate;
   final String? otherRecurrenceRule;
   final VoidCallback? onClearOtherRecurrence;
   final TimeOfDay? selectedTime;
@@ -31,7 +45,8 @@ class TaskRecurrenceSelector extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isAr = context.isArabic;
-    final hasOtherRule = !isWeekly &&
+    final isRepeating = repeatMode != TaskRepeatMode.once;
+    final hasOtherRule = !isRepeating &&
         otherRecurrenceRule != null &&
         otherRecurrenceRule!.trim().isNotEmpty;
 
@@ -44,33 +59,46 @@ class TaskRecurrenceSelector extends StatelessWidget {
         Row(
           children: [
             Expanded(
-              child: _ScheduleModeChip(
-                chipKey: const ValueKey('recurrence_mode_once'),
+              child: RecurrenceScheduleModeChip(
+                key: const ValueKey('recurrence_mode_once'),
                 icon: Icons.event_available_rounded,
                 label: isAr ? 'مرة واحدة' : 'One-time',
-                isSelected: !isWeekly && !hasOtherRule,
+                isSelected: repeatMode == TaskRepeatMode.once && !hasOtherRule,
                 accentColor: AxisColors.secondary,
                 onTap: () {
-                  if (hasOtherRule) {
-                    onClearOtherRecurrence?.call();
-                  }
-                  if (isWeekly) {
-                    onWeeklyChanged(false);
+                  if (hasOtherRule) onClearOtherRecurrence?.call();
+                  if (repeatMode != TaskRepeatMode.once) {
+                    onRepeatModeChanged(TaskRepeatMode.once);
                   }
                 },
               ),
             ),
-            const SizedBox(width: 8),
+            const SizedBox(width: 6),
             Expanded(
-              child: _ScheduleModeChip(
-                chipKey: const ValueKey('recurrence_mode_weekly'),
+              child: RecurrenceScheduleModeChip(
+                key: const ValueKey('recurrence_mode_daily'),
+                icon: Icons.today_rounded,
+                label: isAr ? 'يومياً' : 'Daily',
+                isSelected: repeatMode == TaskRepeatMode.daily,
+                accentColor: AxisColors.tertiary,
+                onTap: () {
+                  if (repeatMode != TaskRepeatMode.daily) {
+                    onRepeatModeChanged(TaskRepeatMode.daily);
+                  }
+                },
+              ),
+            ),
+            const SizedBox(width: 6),
+            Expanded(
+              child: RecurrenceScheduleModeChip(
+                key: const ValueKey('recurrence_mode_weekly'),
                 icon: Icons.event_repeat_rounded,
-                label: isAr ? 'أسبوعياً (أيام محددة)' : 'Weekly',
-                isSelected: isWeekly,
+                label: isAr ? 'أسبوعياً' : 'Weekly',
+                isSelected: repeatMode == TaskRepeatMode.weekly,
                 accentColor: AxisColors.primary,
                 onTap: () {
-                  if (!isWeekly) {
-                    onWeeklyChanged(true);
+                  if (repeatMode != TaskRepeatMode.weekly) {
+                    onRepeatModeChanged(TaskRepeatMode.weekly);
                   }
                 },
               ),
@@ -94,15 +122,17 @@ class TaskRecurrenceSelector extends StatelessWidget {
                 const Icon(Icons.repeat_rounded,
                     size: 14, color: AxisColors.success),
                 const SizedBox(width: 6),
-                Text(
-                  RecurrenceEngine.formatHumanReadable(
-                    otherRecurrenceRule,
-                    isArabic: isAr,
-                  ),
-                  style: const TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    color: AxisColors.textHigh,
+                Flexible(
+                  child: Text(
+                    RecurrenceEngine.formatHumanReadable(
+                      otherRecurrenceRule,
+                      isArabic: isAr,
+                    ),
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: AxisColors.textHigh,
+                    ),
                   ),
                 ),
                 if (onClearOtherRecurrence != null) ...[
@@ -117,15 +147,15 @@ class TaskRecurrenceSelector extends StatelessWidget {
             ),
           ),
         ],
-        if (isWeekly) ...[
+        if (repeatMode == TaskRepeatMode.weekly) ...[
           const SizedBox(height: 10),
           Wrap(
             spacing: 6,
             runSpacing: 6,
             children: [
               for (final weekday in RecurrenceEngine.orderedWeekdays)
-                _WeekdayPill(
-                  pillKey: ValueKey('weekly_day_$weekday'),
+                RecurrenceWeekdayPill(
+                  key: ValueKey('weekly_day_$weekday'),
                   label: RecurrenceEngine.weekdayShortLabel(
                     weekday,
                     isArabic: isAr,
@@ -135,49 +165,90 @@ class TaskRecurrenceSelector extends StatelessWidget {
                 ),
             ],
           ),
+        ],
+        if (isRepeating) ...[
+          const SizedBox(height: 10),
+          _buildPeriodRangeRow(context, isAr),
           const SizedBox(height: 8),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-            decoration: BoxDecoration(
-              color: AxisColors.primary.withValues(alpha: 0.12),
-              borderRadius: BorderRadius.circular(8),
-              border: Border.all(
-                color: AxisColors.primary.withValues(alpha: 0.35),
-              ),
-            ),
-            child: Row(
-              children: [
-                const Icon(
-                  Icons.repeat_rounded,
-                  size: 14,
-                  color: AxisColors.primarySoft,
-                ),
-                const SizedBox(width: 6),
-                Expanded(
-                  child: Text(
-                    _buildSummaryText(context, isAr),
-                    style: const TextStyle(
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.w600,
-                      color: AxisColors.primarySoft,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
+          _buildSummaryBanner(context, isAr),
         ],
       ],
     );
   }
 
+  Widget _buildPeriodRangeRow(BuildContext context, bool isAr) {
+    final accent = repeatMode == TaskRepeatMode.daily
+        ? AxisColors.tertiary
+        : AxisColors.primary;
+    return Row(
+      children: [
+        Expanded(
+          child: RecurrencePeriodDateBox(
+            key: const ValueKey('recurrence_start_date_button'),
+            label: isAr ? 'تاريخ البداية' : 'START DATE',
+            valueText: startDate != null
+                ? context.formatDate(startDate!, 'd MMM yyyy')
+                : (isAr ? 'اليوم' : 'Today'),
+            isSet: startDate != null,
+            accentColor: accent,
+            onTap: onPickStartDate,
+          ),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: RecurrencePeriodDateBox(
+            key: const ValueKey('recurrence_end_date_button'),
+            label: isAr ? 'تاريخ النهاية' : 'END DATE',
+            valueText: endDate != null
+                ? context.formatDate(endDate!, 'd MMM yyyy')
+                : (isAr ? 'دائم (بلا نهاية)' : 'Forever'),
+            isSet: endDate != null,
+            accentColor: accent,
+            onTap: onPickEndDate,
+            onClear: endDate != null ? onClearEndDate : null,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildSummaryBanner(BuildContext context, bool isAr) {
+    final accent = repeatMode == TaskRepeatMode.daily
+        ? AxisColors.tertiary
+        : AxisColors.primary;
+    final textColor = repeatMode == TaskRepeatMode.daily
+        ? AxisColors.tertiary
+        : AxisColors.primarySoft;
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+      decoration: BoxDecoration(
+        color: accent.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(
+          color: accent.withValues(alpha: 0.35),
+        ),
+      ),
+      child: Row(
+        children: [
+          Icon(Icons.repeat_rounded, size: 14, color: textColor),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Text(
+              _buildSummaryText(context, isAr),
+              style: TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w600,
+                color: textColor,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   String _buildSummaryText(BuildContext context, bool isAr) {
-    final sortedDays = selectedWeekdays.toList()..sort();
-    final daysStr = sortedDays.isEmpty
-        ? (isAr ? 'اختر يوماً' : 'Select a day')
-        : sortedDays
-            .map((d) => RecurrenceEngine.weekdayFullLabel(d, isArabic: isAr))
-            .join(isAr ? '، ' : ', ');
     final timePart = selectedTime != null
         ? (isAr
             ? ' الساعة ${selectedTime!.format(context)}'
@@ -186,117 +257,26 @@ class TaskRecurrenceSelector extends StatelessWidget {
     final durPart = (estimateMin != null && estimateMin! > 0)
         ? (isAr ? ' • $estimateMin د' : ' • ${estimateMin}m')
         : '';
+    final untilPart = endDate != null
+        ? (isAr
+            ? ' · حتى ${context.formatDate(endDate!, 'd MMM yyyy')}'
+            : ' · Until ${context.formatDate(endDate!, 'd MMM yyyy')}')
+        : '';
+
+    if (repeatMode == TaskRepeatMode.daily) {
+      return isAr
+          ? 'يتكرر يومياً$timePart$durPart$untilPart'
+          : 'Repeats daily$timePart$durPart$untilPart';
+    }
+
+    final sortedDays = selectedWeekdays.toList()..sort();
+    final daysStr = sortedDays.isEmpty
+        ? (isAr ? 'اختر يوماً' : 'Select a day')
+        : sortedDays
+            .map((d) => RecurrenceEngine.weekdayFullLabel(d, isArabic: isAr))
+            .join(isAr ? '، ' : ', ');
     return isAr
-        ? 'يتكرر كل $daysStr$timePart$durPart'
-        : 'Repeats every $daysStr$timePart$durPart';
-  }
-}
-
-class _ScheduleModeChip extends StatelessWidget {
-  const _ScheduleModeChip({
-    required this.chipKey,
-    required this.icon,
-    required this.label,
-    required this.isSelected,
-    required this.accentColor,
-    required this.onTap,
-  });
-
-  final Key chipKey;
-  final IconData icon;
-  final String label;
-  final bool isSelected;
-  final Color accentColor;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      key: chipKey,
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(10),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 160),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-        decoration: BoxDecoration(
-          color: isSelected
-              ? accentColor.withValues(alpha: 0.2)
-              : AxisColors.surfaceHigh.withValues(alpha: 0.45),
-          borderRadius: BorderRadius.circular(10),
-          border: Border.all(
-            color: isSelected ? accentColor : AxisColors.borderSubtle,
-            width: isSelected ? 1.4 : 1.0,
-          ),
-        ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(
-              icon,
-              size: 16,
-              color: isSelected ? accentColor : AxisColors.textMuted,
-            ),
-            const SizedBox(width: 6),
-            Flexible(
-              child: Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 12.5,
-                  fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-                  color: isSelected ? AxisColors.textHigh : AxisColors.textMuted,
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _WeekdayPill extends StatelessWidget {
-  const _WeekdayPill({
-    required this.pillKey,
-    required this.label,
-    required this.isSelected,
-    required this.onTap,
-  });
-
-  final Key pillKey;
-  final String label;
-  final bool isSelected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      key: pillKey,
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(8),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 140),
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-        decoration: BoxDecoration(
-          color: isSelected
-              ? AxisColors.primary.withValues(alpha: 0.25)
-              : AxisColors.surfaceHigh.withValues(alpha: 0.4),
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(
-            color: isSelected ? AxisColors.primary : AxisColors.borderSubtle,
-            width: isSelected ? 1.4 : 1.0,
-          ),
-        ),
-        child: Text(
-          label,
-          style: TextStyle(
-            fontSize: 11.5,
-            fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-            color: isSelected ? Colors.white : AxisColors.textMuted,
-          ),
-        ),
-      ),
-    );
+        ? 'يتكرر كل $daysStr$timePart$durPart$untilPart'
+        : 'Repeats every $daysStr$timePart$durPart$untilPart';
   }
 }

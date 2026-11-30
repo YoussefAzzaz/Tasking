@@ -44,14 +44,15 @@ class AppShell extends StatelessWidget {
     final adhan = AdhanAlarmService().activeAdhanInfo;
     if (adhan != null && !AdhanAlarmService().isFullScreenAlarmShowing) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!AdhanAlarmService().isFullScreenAlarmShowing) {
+        final pending = AdhanAlarmService().consumeActiveAdhanInfo();
+        if (pending != null && !AdhanAlarmService().isFullScreenAlarmShowing) {
           final ctx = rootNavigatorKey.currentContext ?? context;
           AdhanFullScreenAlarm.show(
             ctx,
-            prayerName: adhan['prayerName'] ?? 'Prayer',
-            prayerNameAr: adhan['prayerNameAr'] ?? 'الصلاة',
-            prayerTime: adhan['prayerTime'] ?? '',
-            prayerId: adhan['prayerId'],
+            prayerName: pending['prayerName'] ?? 'Prayer',
+            prayerNameAr: pending['prayerNameAr'] ?? 'الصلاة',
+            prayerTime: pending['prayerTime'] ?? '',
+            prayerId: pending['prayerId'],
           );
         }
       });

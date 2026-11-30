@@ -8,8 +8,8 @@ import 'package:axis/core/l10n/app_localizations.dart';
 class UpdateLogModal extends StatelessWidget {
   const UpdateLogModal({
     super.key,
-    this.currentVersion = '1.3.4',
-    this.buildNumber = 29,
+    this.currentVersion = '1.3.5',
+    this.buildNumber = 30,
     this.onCheckForUpdates,
   });
 
@@ -19,8 +19,8 @@ class UpdateLogModal extends StatelessWidget {
 
   static Future<void> show(
     BuildContext context, {
-    String currentVersion = '1.3.4',
-    int buildNumber = 29,
+    String currentVersion = '1.3.5',
+    int buildNumber = 30,
     VoidCallback? onCheckForUpdates,
   }) {
     return showDialog<void>(
@@ -39,6 +39,44 @@ class UpdateLogModal extends StatelessWidget {
     final isAr = context.isArabic;
 
     const categories = <_UpdateCategory>[
+      _UpdateCategory(
+        icon: Icons.event_repeat_rounded,
+        color: Color(0xFF0EA5E9), // Cyan
+        titleEn: 'Task Form, Bounded Recurrence, Calendar & Adhan (v1.3.5)',
+        titleAr: 'نموذج المهام، التكرار المحدود، التقويم والأذان (v1.3.5)',
+        items: [
+          _UpdateItem(
+            titleEn: 'Live Project & Tag Search + Keyboard-Safe Mobile Pickers',
+            titleAr: 'بحث فوري للمشاريع والوسوم وقوائم اختيار لا يغطيها الكيبورد',
+            descEn: 'Fixed real-time project and tag search filtering in the task form, and introduced keyboard-aware mobile picker sheets so options stay unobstructed above the soft keyboard.',
+            descAr: 'إصلاح البحث الفوري في حقلي المشاريع والوسوم أثناء الكتابة، وإضافة قوائم اختيار مخصصة للجوال تبقى خياراتها ظاهرة بالكامل فوق لوحة المفاتيح.',
+          ),
+          _UpdateItem(
+            titleEn: 'Redesigned Due Time Picker & Streamlined Schedule Row',
+            titleAr: 'منتقي وقت استحقاق مطور وتصميم أنظف لجدولة المهام',
+            descEn: 'Moved Due Time right beside Due Date, removed redundant Today/Tomorrow/In 3 Days chips, replaced the clock dial with a robust AXIS time picker (steppers, AM/PM, ±15m nudges, quarter-hour snaps, and quick time slots), and wrapped duration presets cleanly.',
+            descAr: 'وضع وقت الاستحقاق بجانب تاريخ الاستحقاق وإزالة اختصارات التاريخ المكررة، مع منتقي وقت دقيق (أزرار ساعة/دقيقة، ص/م، تعديل ±15 د، وأوقات سريعة) وترتيب أوضح لخيارات المدة.',
+          ),
+          _UpdateItem(
+            titleEn: 'Daily & Bounded Weekly Repeating Tasks (Start & End Dates)',
+            titleAr: 'مهام متكررة يومياً وأسبوعياً بتاريخ بداية ونهاية محدد',
+            descEn: 'Added Daily repeat mode alongside Weekly, plus Start Date and End Date (UNTIL) period controls so semester sessions or timed routines automatically end on their final date.',
+            descAr: 'إضافة خيار التكرار اليومي بجانب الأسبوعي مع تحديد تاريخ البداية والنهاية لتتوقف المهام والجلسات تلقائياً عند انتهاء الفترة المحددة.',
+          ),
+          _UpdateItem(
+            titleEn: 'Spacious Mobile Calendar (Zoom + Concurrent Lanes) & Cleaner Preview',
+            titleAr: 'تقويم جوال أوسع بتكبير وتنظيم التداخل وتنظيف معاينة المهام',
+            descEn: 'Doubled mobile calendar hourly spacing (120px/hr with 1x/1.5x/2x zoom), added :30/quarter-hour guides and side-by-side lane placement so tasks sit cleanly at their exact time, and removed redundant top Share/Edit buttons next to Close in task previews.',
+            descAr: 'توسيع المسافات بين الساعات في تقويم الجوال مع خيارات تكبير 1x/1.5x/2x وعرض المهام المتداخلة جنباً إلى جنب في وقتها الدقيق، وإزالة أزرار المشاركة والتعديل المكررة أعلى معاينة المهمة.',
+          ),
+          _UpdateItem(
+            titleEn: 'Max-Volume Native Adhan, Multi-Stage Fajr Challenge & Consistency Polish',
+            titleAr: 'أذان بأعلى صوت، تحدي فجر متعدد المراحل، وتحسينات الاستمرارية',
+            descEn: 'Added native Android USAGE_ALARM audio playback with volume watchdog and loudness boost, fixed Arabic locale PM prayer parsing, upgraded Fajr dismissal to a 3-round math + 4-second hold protocol with awake follow-up, and refined Streak labels to Consistency.',
+            descAr: 'تحسين تشغيل الأذان الأصلي بأعلى مستوى صوت وثبات عبر الصلوات الخمس وإصلاح قراءة أوقات المساء بالعربية، وترقية تحدي الفجر إلى 3 جولات حسابية مع ضغط مطوّل لمدة 4 ثوانٍ وتنبيه متابعة.',
+          ),
+        ],
+      ),
       _UpdateCategory(
         icon: Icons.security_rounded,
         color: Color(0xFF6366F1), // Indigo

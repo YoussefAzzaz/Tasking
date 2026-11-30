@@ -41,7 +41,7 @@ class _CommandDeckHabitLoopsCardState extends State<CommandDeckHabitLoopsCard> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           SectionHeader(
-            title: isArabic ? 'التتابع وحلقات العادات' : 'STREAKS & HABIT LOOPS',
+            title: isArabic ? 'الاستمرارية وحلقات العادات' : 'CONSISTENCY & HABIT LOOPS',
             trailing: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -172,7 +172,7 @@ class _CommandDeckHabitLoopsCardState extends State<CommandDeckHabitLoopsCard> {
                                             const SizedBox(width: 4),
                                             Expanded(
                                               child: Text(
-                                                '${isArabic ? "تتابع ${h.streakDays} أيام" : "${h.streakDays}d streak"} · ${(isArabic && h.category.toLowerCase() == "general") ? "عام" : (h.category.isNotEmpty ? h.category : (isArabic ? "عام" : "General"))}${h.remindTime != null && h.remindTime!.trim().isNotEmpty ? " · ${h.remindTime}" : ""}',
+                                                '${isArabic ? "استمرارية ${h.streakDays} أيام" : "${h.streakDays}d consistency"} · ${(isArabic && h.category.toLowerCase() == "general") ? "عام" : (h.category.isNotEmpty ? h.category : (isArabic ? "عام" : "General"))}${h.remindTime != null && h.remindTime!.trim().isNotEmpty ? " · ${h.remindTime}" : ""}',
                                                 maxLines: 1,
                                                 overflow: TextOverflow.ellipsis,
                                                 style: AxisFonts.spaceGrotesk(

@@ -57,18 +57,27 @@ class NotificationController {
         // If cold opened from an adhan or fajr notification, check if already handled/dismissed today
         final prayerId = payload?['prayer_id'];
         final prayerName = payload?['prayer_name'] ?? '';
-        final lookup = (prayerId != null && prayerId.isNotEmpty) ? prayerId : prayerName;
-        if (lookup.isNotEmpty &&
-            (await AdhanAlarmService().isAdhanHandledOrDismissedToday(lookup) ||
-             await AdhanAlarmService().isPrayerCompletedToday(lookup))) {
-          debugPrint('[NotificationController] Bypassing cold action: $lookup already handled/dismissed today.');
-          await AdhanAlarmService().stopAlarmSound();
-          return;
+        final isAwakeCheck = payload?['type'] == 'fajr_awake_check' ||
+            prayerId == 'fajr_awake_check';
+        final lookup = isAwakeCheck
+            ? 'fajr'
+            : ((prayerId != null && prayerId.isNotEmpty) ? prayerId : prayerName);
+        if (lookup.isNotEmpty) {
+          final alreadyCompleted = await AdhanAlarmService().isPrayerCompletedToday(lookup);
+          final alreadyDismissed =
+              !isAwakeCheck && await AdhanAlarmService().isAdhanHandledOrDismissedToday(lookup);
+          if (alreadyCompleted || alreadyDismissed) {
+            debugPrint('[NotificationController] Bypassing cold action: $lookup already handled/dismissed today.');
+            await AdhanAlarmService().stopAlarmSound();
+            return;
+          }
         }
 
         if (channelKey != null && channelKey.startsWith('fajr_alarm_channel')) {
-          if (await AdhanAlarmService().isAdhanHandledOrDismissedToday('fajr') ||
-              await AdhanAlarmService().isPrayerCompletedToday('fajr')) {
+          final alreadyCompleted = await AdhanAlarmService().isPrayerCompletedToday('fajr');
+          final alreadyDismissed =
+              !isAwakeCheck && await AdhanAlarmService().isAdhanHandledOrDismissedToday('fajr');
+          if (alreadyCompleted || alreadyDismissed) {
             debugPrint('[NotificationController] Bypassing cold Fajr alarm: already handled/dismissed today.');
             await AdhanAlarmService().stopAlarmSound();
             return;
@@ -92,13 +101,22 @@ class NotificationController {
     } else if (key == 'WAKE_UP_CHALLENGE' || key == 'DISMISS_FAJR_ALARM') {
       AdhanAlarmService().triggerFajrWakeUpModal();
     } else if (channelKey != null && channelKey.startsWith('fajr_alarm_channel')) {
+      final isAwakeCheck = payload?['type'] == 'fajr_awake_check' ||
+          payload?['prayer_id'] == 'fajr_awake_check';
       unawaited(() async {
-        if (await AdhanAlarmService().isAdhanHandledOrDismissedToday('fajr') ||
-            await AdhanAlarmService().isPrayerCompletedToday('fajr')) {
+        final alreadyCompleted = await AdhanAlarmService().isPrayerCompletedToday('fajr');
+        final alreadyDismissed =
+            !isAwakeCheck && await AdhanAlarmService().isAdhanHandledOrDismissedToday('fajr');
+        if (alreadyCompleted || alreadyDismissed) {
           await AdhanAlarmService().stopAlarmSound();
           return;
         }
-        AdhanAlarmService().handleFajrAlarmAction();
+        AdhanAlarmService().handleAdhanAction(
+          prayerName: 'Fajr',
+          prayerId: 'fajr',
+          prayerTime: payload?['prayer_time'] ?? '',
+          bypassDismissedCheck: isAwakeCheck,
+        );
       }());
     } else if (key == 'DISMISS_ADHAN') {
       final prayerId = payload?['prayer_id'];
@@ -120,33 +138,49 @@ class NotificationController {
       AdhanFullScreenAlarm.dismissCurrent();
     } else if (key == 'SHOW_ADHAN' ||
         (channelKey != null && channelKey.startsWith('prayer_adhan_channel'))) {
-      // Adhan notification displayed/tapped: verify prayer isn't already handled/marked done today before ringing
-      final prayerName = payload?['prayer_name'] ?? 'Fajr';
-      final prayerId = payload?['prayer_id'];
+      // Root cause: previously defaulted missing prayer_name to 'Fajr' and unconditionally
+      // invoked BOTH bringToForegroundForAdhan() (which triggers onAdhanTrigger) and
+      // handleAdhanAction(), risking duplicate stacked Adhan screens or misrouting Isha.
+      final rawName = payload?['prayer_name'] ?? '';
+      final rawId = payload?['prayer_id'];
+      final isAwakeCheck = payload?['type'] == 'fajr_awake_check' || rawId == 'fajr_awake_check';
+      final resolvedRaw = (rawId != null && rawId.isNotEmpty) ? rawId : rawName;
+      if (resolvedRaw.trim().isEmpty && !isAwakeCheck) return;
+
+      final prayerName = isAwakeCheck ? 'Fajr' : AdhanAlarmService.canonicalPrayerName(resolvedRaw);
+      final prayerId = isAwakeCheck ? 'fajr' : rawId;
       final prayerTime = payload?['prayer_time'] ?? '';
       unawaited(() async {
         final lookup =
             (prayerId != null && prayerId.isNotEmpty) ? prayerId : prayerName;
-        if (await AdhanAlarmService().isPrayerCompletedToday(lookup) ||
-            await AdhanAlarmService().isAdhanHandledOrDismissedToday(lookup)) {
+        final alreadyCompleted = await AdhanAlarmService().isPrayerCompletedToday(lookup);
+        final alreadyDismissed =
+            !isAwakeCheck && await AdhanAlarmService().isAdhanHandledOrDismissedToday(lookup);
+        if (alreadyCompleted || alreadyDismissed) {
           await AdhanAlarmService().stopAlarmSound();
           return;
         }
-        if (AdhanAlarmService.isAfterAdhanTime(
-          prayerTime: prayerTime,
-          prayerName: prayerName,
-        )) {
+        if (!isAwakeCheck &&
+            AdhanAlarmService.isAfterAdhanTime(
+              prayerTime: prayerTime,
+              prayerName: prayerName,
+            )) {
           await AdhanAlarmService().stopAlarmSound();
           return;
         }
-        await AdhanAlarmService().bringToForegroundForAdhan(
-          prayerName: prayerName,
-          prayerId: prayerId,
-          prayerTime: prayerTime,
-        );
+        if (AdhanAlarmService().isFullScreenAlarmShowing ||
+            AdhanAlarmService().isLaunchingFullScreenAlarm) {
+          return;
+        }
         AdhanAlarmService().handleAdhanAction(
           prayerName: prayerName,
           prayerId: prayerId,
+          prayerTime: prayerTime,
+          bypassDismissedCheck: isAwakeCheck,
+        );
+        await AdhanAlarmService().bringToForegroundForAdhan(
+          prayerName: prayerName,
+          prayerId: isAwakeCheck ? 'fajr_awake_check' : prayerId,
           prayerTime: prayerTime,
         );
       }());
@@ -275,29 +309,33 @@ class NotificationController {
       receivedNotification.channelKey,
     );
     final payload = receivedNotification.payload;
+    final isAwakeCheck = payload?['type'] == 'fajr_awake_check' ||
+        payload?['prayer_id'] == 'fajr_awake_check';
     final prayerName = payload?['prayer_name'] ?? (isFajrChannel ? 'Fajr' : null);
-    final prayerId = payload?['prayer_id'];
+    final prayerId = isAwakeCheck ? 'fajr' : payload?['prayer_id'];
     final prayerTime = payload?['prayer_time'];
     final lookup = (prayerId != null && prayerId.isNotEmpty)
         ? prayerId
         : (prayerName ?? (isFajrChannel ? 'fajr' : ''));
 
-    if (lookup.isNotEmpty &&
-        (await AdhanAlarmService().isPrayerCompletedToday(lookup) ||
-            await AdhanAlarmService().isAdhanHandledOrDismissedToday(lookup))) {
+    final alreadyCompleted =
+        lookup.isNotEmpty && await AdhanAlarmService().isPrayerCompletedToday(lookup);
+    final alreadyDismissed = !isAwakeCheck &&
+        lookup.isNotEmpty &&
+        await AdhanAlarmService().isAdhanHandledOrDismissedToday(lookup);
+    if (alreadyCompleted || alreadyDismissed) {
       if (receivedNotification.id != null) {
         await AwesomeNotifications().dismiss(receivedNotification.id!);
-        await AwesomeNotifications().cancel(receivedNotification.id!);
-        await AwesomeNotifications().cancelSchedule(receivedNotification.id!);
       }
       await AdhanAlarmService().stopAlarmSound();
       return;
     }
 
-    if (AdhanAlarmService.isAfterAdhanTime(
-      prayerTime: prayerTime,
-      prayerName: prayerName,
-    )) {
+    if (!isAwakeCheck &&
+        AdhanAlarmService.isAfterAdhanTime(
+          prayerTime: prayerTime,
+          prayerName: prayerName,
+        )) {
       await AdhanAlarmService().stopAlarmSound();
       return;
     }

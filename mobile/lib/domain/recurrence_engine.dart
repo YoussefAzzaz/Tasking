@@ -1,3 +1,5 @@
+import 'recurrence_formatter.dart';
+
 class RecurrenceEngine {
   static const List<int> orderedWeekdays = [
     DateTime.monday,
@@ -31,22 +33,43 @@ class RecurrenceEngine {
 
   static String? weekdayToCode(int weekday) => _dayToCode[weekday];
 
-  static int? codeToWeekday(String code) => _codeToDay[code.trim().toUpperCase()];
+  static int? codeToWeekday(String code) =>
+      _codeToDay[code.trim().toUpperCase()];
 
-  /// Builds a canonical weekly RRULE string (e.g. `RRULE:FREQ=WEEKLY;BYDAY=WE` or `MO,WE`).
-  static String buildWeeklyRule(Iterable<int> weekdays, {int interval = 1}) {
+  /// Builds a canonical weekly RRULE string (e.g. `RRULE:FREQ=WEEKLY;BYDAY=MO;UNTIL=20261220`).
+  static String buildWeeklyRule(
+    Iterable<int> weekdays, {
+    int interval = 1,
+    DateTime? untilDate,
+  }) {
     final normalized = weekdays
         .where((d) => d >= DateTime.monday && d <= DateTime.sunday)
         .toSet()
         .toList()
       ..sort();
 
-    final intervalPart = interval > 1 ? ';INTERVAL=$interval' : '';
-    if (normalized.isEmpty) {
-      return 'RRULE:FREQ=WEEKLY$intervalPart';
+    final parts = <String>['FREQ=WEEKLY'];
+    if (interval > 1) parts.add('INTERVAL=$interval');
+    if (normalized.isNotEmpty) {
+      parts.add('BYDAY=${normalized.map((d) => _dayToCode[d]!).join(',')}');
     }
-    final byDay = normalized.map((d) => _dayToCode[d]!).join(',');
-    return 'RRULE:FREQ=WEEKLY$intervalPart;BYDAY=$byDay';
+    if (untilDate != null) {
+      parts.add('UNTIL=${RecurrenceFormatter.formatUntilToken(untilDate)}');
+    }
+    return 'RRULE:${parts.join(';')}';
+  }
+
+  /// Builds a canonical daily RRULE string (e.g. `RRULE:FREQ=DAILY;UNTIL=20261220`).
+  static String buildDailyRule({
+    int interval = 1,
+    DateTime? untilDate,
+  }) {
+    final parts = <String>['FREQ=DAILY'];
+    if (interval > 1) parts.add('INTERVAL=$interval');
+    if (untilDate != null) {
+      parts.add('UNTIL=${RecurrenceFormatter.formatUntilToken(untilDate)}');
+    }
+    return 'RRULE:${parts.join(';')}';
   }
 
   /// Returns true if [rrule] specifies a weekly recurrence rule.
@@ -54,6 +77,30 @@ class RecurrenceEngine {
     if (rrule == null || rrule.trim().isEmpty) return false;
     final rules = _parseRules(rrule);
     return rules['FREQ']?.toUpperCase() == 'WEEKLY';
+  }
+
+  /// Returns true if [rrule] specifies a daily recurrence rule.
+  static bool isDailyRule(String? rrule) {
+    if (rrule == null || rrule.trim().isEmpty) return false;
+    final rules = _parseRules(rrule);
+    return rules['FREQ']?.toUpperCase() == 'DAILY';
+  }
+
+  /// Parses an optional `UNTIL=` end date from [rrule] into a local calendar date.
+  static DateTime? parseUntilDate(String? rrule) {
+    if (rrule == null || rrule.trim().isEmpty) return null;
+    final rules = _parseRules(rrule);
+    final raw = rules['UNTIL'];
+    if (raw == null || raw.isEmpty) return null;
+
+    final datePart = raw.split('T').first.replaceAll('-', '').trim();
+    if (datePart.length != 8) return null;
+    final y = int.tryParse(datePart.substring(0, 4));
+    final m = int.tryParse(datePart.substring(4, 6));
+    final d = int.tryParse(datePart.substring(6, 8));
+    if (y == null || m == null || d == null) return null;
+    if (m < 1 || m > 12 || d < 1 || d > 31) return null;
+    return DateTime(y, m, d);
   }
 
   /// Extracts the set of Dart weekdays (`DateTime.monday..DateTime.sunday`) from a weekly [rrule].
@@ -98,7 +145,7 @@ class RecurrenceEngine {
   }
 
   /// Determines whether a recurring task anchored on [anchorDateStr] (`YYYY-MM-DD`)
-  /// occurs on [targetDateStr] (`YYYY-MM-DD`).
+  /// occurs on [targetDateStr] (`YYYY-MM-DD`), enforcing optional `UNTIL` end dates.
   static bool occursOnDate({
     required String? rrule,
     required String? anchorDateStr,
@@ -107,6 +154,14 @@ class RecurrenceEngine {
     if (anchorDateStr == null || anchorDateStr.trim().isEmpty) return false;
     final cleanAnchor = anchorDateStr.trim().split('T').first;
     final cleanTarget = targetDateStr.trim().split('T').first;
+
+    final target = _parseUtcDate(cleanTarget);
+    final untilDate = parseUntilDate(rrule);
+    if (untilDate != null && target != null) {
+      final untilUtc = DateTime.utc(untilDate.year, untilDate.month, untilDate.day);
+      if (target.isAfter(untilUtc)) return false;
+    }
+
     if (cleanAnchor == cleanTarget) return true;
 
     if (rrule == null || !rrule.trim().toUpperCase().startsWith('RRULE:')) {
@@ -114,7 +169,6 @@ class RecurrenceEngine {
     }
 
     final anchor = _parseUtcDate(cleanAnchor);
-    final target = _parseUtcDate(cleanTarget);
     if (anchor == null || target == null) return false;
     if (target.isBefore(anchor)) return false;
 
@@ -184,86 +238,22 @@ class RecurrenceEngine {
     final rules = _parseRules(rrule);
     final freq = (rules['FREQ'] ?? '').toUpperCase();
     final interval = int.tryParse(rules['INTERVAL'] ?? '1') ?? 1;
-
-    if (freq == 'WEEKLY') {
-      final days = parseWeeklyDays(rrule).toList()..sort();
-      if (days.length == 7) {
-        return isArabic ? 'يومياً' : 'Every day';
-      }
-      if (days.isNotEmpty) {
-        final dayLabels =
-            days.map((d) => weekdayShortLabel(d, isArabic: isArabic)).join(isArabic ? '، ' : ', ');
-        if (interval > 1) {
-          return isArabic
-              ? 'كل $interval أسابيع ($dayLabels)'
-              : 'Every ${interval}w ($dayLabels)';
-        }
-        return isArabic ? 'كل $dayLabels' : 'Every $dayLabels';
-      }
-      if (interval > 1) {
-        return isArabic ? 'كل $interval أسابيع' : 'Every $interval weeks';
-      }
-      return isArabic ? 'أسبوعياً' : 'Weekly';
-    } else if (freq == 'DAILY') {
-      if (interval > 1) {
-        return isArabic ? 'كل $interval أيام' : 'Every $interval days';
-      }
-      return isArabic ? 'يومياً' : 'Daily';
-    } else if (freq == 'MONTHLY') {
-      if (interval > 1) {
-        return isArabic ? 'كل $interval أشهر' : 'Every $interval months';
-      }
-      return isArabic ? 'شهرياً' : 'Monthly';
-    }
-
-    return rrule.replaceFirst(RegExp(r'^RRULE:', caseSensitive: false), '');
+    final days = parseWeeklyDays(rrule).toList()..sort();
+    return RecurrenceFormatter.formatHumanReadable(
+      rrule: rrule,
+      freq: freq,
+      interval: interval,
+      weeklyDays: days,
+      untilDate: parseUntilDate(rrule),
+      isArabic: isArabic,
+    );
   }
 
-  static String weekdayShortLabel(int weekday, {required bool isArabic}) {
-    if (isArabic) {
-      return const [
-        'إثنين',
-        'ثلاثاء',
-        'أربعاء',
-        'خميس',
-        'جمعة',
-        'سبت',
-        'أحد',
-      ][(weekday - 1).clamp(0, 6)];
-    }
-    return const [
-      'Mon',
-      'Tue',
-      'Wed',
-      'Thu',
-      'Fri',
-      'Sat',
-      'Sun',
-    ][(weekday - 1).clamp(0, 6)];
-  }
+  static String weekdayShortLabel(int weekday, {required bool isArabic}) =>
+      RecurrenceFormatter.weekdayShortLabel(weekday, isArabic: isArabic);
 
-  static String weekdayFullLabel(int weekday, {required bool isArabic}) {
-    if (isArabic) {
-      return const [
-        'الإثنين',
-        'الثلاثاء',
-        'الأربعاء',
-        'الخميس',
-        'الجمعة',
-        'السبت',
-        'الأحد',
-      ][(weekday - 1).clamp(0, 6)];
-    }
-    return const [
-      'Monday',
-      'Tuesday',
-      'Wednesday',
-      'Thursday',
-      'Friday',
-      'Saturday',
-      'Sunday',
-    ][(weekday - 1).clamp(0, 6)];
-  }
+  static String weekdayFullLabel(int weekday, {required bool isArabic}) =>
+      RecurrenceFormatter.weekdayFullLabel(weekday, isArabic: isArabic);
 
   static Map<String, String> _parseRules(String rrule) {
     final trimmed = rrule.trim();
@@ -290,38 +280,51 @@ class RecurrenceEngine {
     return DateTime.utc(y, m, d);
   }
 
+  /// Calculates the next due date (`YYYY-MM-DD`) for [rrule], or returns `''`
+  /// when the next occurrence exceeds the rule's `UNTIL` end date.
   static String calculateNextDueDate(
-      String rrule, String mode, String currentDueDateStr, String completionDateStr) {
-    if (rrule.isEmpty || !rrule.startsWith('RRULE:')) return currentDueDateStr;
-
-    DateTime? currentDueDate = DateTime.tryParse(currentDueDateStr);
-    DateTime? completionDate = DateTime.tryParse(completionDateStr);
-
-    if (currentDueDate == null || completionDate == null) return currentDueDateStr;
-
-    // Parse RRULE
-    var parts = rrule.substring(6).split(';');
-    var rules = <String, String>{};
-    for (var p in parts) {
-      var kv = p.split('=');
-      if (kv.length == 2) rules[kv[0].toUpperCase()] = kv[1];
+    String rrule,
+    String mode,
+    String currentDueDateStr,
+    String completionDateStr,
+  ) {
+    if (rrule.isEmpty || !rrule.toUpperCase().startsWith('RRULE:')) {
+      return currentDueDateStr;
     }
 
-    String freq = rules['FREQ'] ?? 'DAILY';
-    int interval = int.tryParse(rules['INTERVAL'] ?? '1') ?? 1;
+    final currentDueDate = DateTime.tryParse(currentDueDateStr);
+    final completionDate = DateTime.tryParse(completionDateStr);
+    if (currentDueDate == null || completionDate == null) {
+      return currentDueDateStr;
+    }
+
+    final rules = _parseRules(rrule);
+    final freq = rules['FREQ'] ?? 'DAILY';
+    var interval = int.tryParse(rules['INTERVAL'] ?? '1') ?? 1;
     if (interval < 1) interval = 1;
 
-    DateTime baseDate = mode == 'after_completion' ? completionDate : currentDueDate;
-    DateTime nextDate = _stepNextDate(baseDate, freq, interval, rules, currentDueDate.day);
+    final baseDate = mode == 'after_completion' ? completionDate : currentDueDate;
+    var nextDate = _stepNextDate(baseDate, freq, interval, rules, currentDueDate.day);
 
     // Fixed mode catch-up: advance until nextDate > completionDate with max iteration guard
     if (mode == 'fixed' && nextDate.compareTo(completionDate) <= 0) {
       int iterations = 0;
       while (nextDate.compareTo(completionDate) <= 0 && iterations < 366) {
         iterations++;
-        DateTime advanced = _stepNextDate(nextDate, freq, interval, rules, currentDueDate.day);
-        if (advanced.compareTo(nextDate) <= 0) break; // Guard against non-advancing dates
+        final advanced =
+            _stepNextDate(nextDate, freq, interval, rules, currentDueDate.day);
+        if (advanced.compareTo(nextDate) <= 0) break;
         nextDate = advanced;
+      }
+    }
+
+    // Enforce bounded recurrence end date (UNTIL)
+    final untilDate = parseUntilDate(rrule);
+    if (untilDate != null) {
+      final nextUtc = DateTime.utc(nextDate.year, nextDate.month, nextDate.day);
+      final untilUtc = DateTime.utc(untilDate.year, untilDate.month, untilDate.day);
+      if (nextUtc.isAfter(untilUtc)) {
+        return '';
       }
     }
 
@@ -332,21 +335,24 @@ class RecurrenceEngine {
   }
 
   static DateTime _stepNextDate(
-      DateTime fromDate, String freq, int interval, Map<String, String> rules, int originalDay) {
+    DateTime fromDate,
+    String freq,
+    int interval,
+    Map<String, String> rules,
+    int originalDay,
+  ) {
     if (freq == 'DAILY') {
       return DateTime(fromDate.year, fromDate.month, fromDate.day + interval);
     } else if (freq == 'WEEKLY') {
       if (rules.containsKey('BYDAY')) {
-        var days = rules['BYDAY']!.split(',').map((d) => d.trim().toUpperCase());
-        var targetDays = days.map((d) => _codeToDay[d]).whereType<int>().toSet();
+        final days = rules['BYDAY']!.split(',').map((d) => d.trim().toUpperCase());
+        final targetDays = days.map((d) => _codeToDay[d]).whereType<int>().toSet();
         if (targetDays.isEmpty) {
           return DateTime(fromDate.year, fromDate.month, fromDate.day + (7 * interval));
         }
 
-        // Root-cause fix: previously scanned `1..7*interval` linearly, so whenever
-        // `INTERVAL > 1` the loop wrapped into week 1 instead of skipping `interval - 1`
-        // weeks. Finish any remaining targetDays in the current ISO week first, then
-        // jump `interval - 1` full weeks before selecting the next cycle's weekday.
+        // Root-cause fix: finish remaining targetDays in the current ISO week first,
+        // then jump `interval - 1` full weeks before selecting the next cycle's weekday.
         for (int offset = 1; fromDate.weekday + offset <= 7; offset++) {
           final candidate = DateTime(fromDate.year, fromDate.month, fromDate.day + offset);
           if (targetDays.contains(candidate.weekday)) {
@@ -374,17 +380,16 @@ class RecurrenceEngine {
         return DateTime(fromDate.year, fromDate.month, fromDate.day + (7 * interval));
       }
     } else if (freq == 'MONTHLY') {
-      if (rules.containsKey('BYMONTHDAY')) {
-        int targetDay = int.tryParse(rules['BYMONTHDAY']!) ?? originalDay;
-        final nextMonth = DateTime(fromDate.year, fromDate.month + interval, 1);
-        final daysInMonth = DateTime(nextMonth.year, nextMonth.month + 1, 0).day;
-        return DateTime(nextMonth.year, nextMonth.month, targetDay > daysInMonth ? daysInMonth : targetDay);
-      } else {
-        final nextMonth = DateTime(fromDate.year, fromDate.month + interval, 1);
-        final daysInMonth = DateTime(nextMonth.year, nextMonth.month + 1, 0).day;
-        final targetDay = originalDay > daysInMonth ? daysInMonth : originalDay;
-        return DateTime(nextMonth.year, nextMonth.month, targetDay);
-      }
+      final targetDayRaw = rules.containsKey('BYMONTHDAY')
+          ? (int.tryParse(rules['BYMONTHDAY']!) ?? originalDay)
+          : originalDay;
+      final nextMonth = DateTime(fromDate.year, fromDate.month + interval, 1);
+      final daysInMonth = DateTime(nextMonth.year, nextMonth.month + 1, 0).day;
+      return DateTime(
+        nextMonth.year,
+        nextMonth.month,
+        targetDayRaw > daysInMonth ? daysInMonth : targetDayRaw,
+      );
     }
     return DateTime(fromDate.year, fromDate.month, fromDate.day + interval);
   }

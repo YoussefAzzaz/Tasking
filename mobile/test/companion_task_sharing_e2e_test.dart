@@ -1109,7 +1109,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byKey(const ValueKey('desktop_task_preview_share_button')), findsOneWidget);
-      expect(find.text('Share'), findsOneWidget);
+      expect(find.text('Share'), findsNothing);
       expect(find.text('Share Task'), findsOneWidget);
 
       // Completed task hides share actions on both ProjectsTaskItem and DesktopTaskPreviewDialog

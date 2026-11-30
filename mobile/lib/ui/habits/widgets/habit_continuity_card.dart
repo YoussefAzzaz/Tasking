@@ -299,7 +299,7 @@ class HabitContinuityCard extends StatelessWidget {
                               ),
                               Text(
                                 currentStreak == 0
-                                    ? (context.isArabic ? 'ابدأ سلسلة عاداتك اليوم' : 'Start your streak today')
+                                    ? (context.isArabic ? 'ابدأ استمراريتك اليوم' : 'Start your consistency today')
                                     : (context.isArabic
                                         ? 'أفضل إنجاز: $bestStreak ${bestStreak == 1 ? 'يوم' : 'أيام'} متواصلة'
                                         : 'Current Best: $bestStreak ${bestStreak == 1 ? 'Day' : 'Days'} Unbroken'),

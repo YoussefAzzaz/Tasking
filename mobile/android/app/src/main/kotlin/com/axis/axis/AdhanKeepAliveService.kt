@@ -132,51 +132,62 @@ class AdhanKeepAliveService : Service() {
                 wakeLock?.acquire(15_000L)
             } catch (_: Exception) {}
 
+            // Root cause: Android 10-15+ Background Activity Launch (BAL) restrictions
+            // silently block context.startActivity() without throwing an exception,
+            // so hiding the CATEGORY_ALARM full-screen intent notification inside catch
+            // prevented Dhuhr and Maghrib from opening the prayer screen. Always post
+            // the silent full-screen wakeup notification AND attempt direct startActivity,
+            // and raise STREAM_ALARM to max immediately on trigger.
+            AdhanAudioController.enforceMaxAlarmVolume(context)
+
+            try {
+                val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
+                if (nm != null) {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+                        nm.getNotificationChannel(WAKEUP_CHANNEL_ID) == null
+                    ) {
+                        val ch = NotificationChannel(
+                            WAKEUP_CHANNEL_ID,
+                            "Adhan Screen Wakeup",
+                            NotificationManager.IMPORTANCE_HIGH,
+                        ).apply {
+                            description = "Adhan notification at prayer time"
+                            setSound(null, null)
+                            enableVibration(false)
+                            setShowBadge(false)
+                            lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+                        }
+                        nm.createNotificationChannel(ch)
+                    }
+
+                    val title = "Adhan: ${prayerName ?: "Prayer"}"
+                    val body = if (!prayerTime.isNullOrEmpty()) {
+                        "It is time for ${prayerName ?: "Prayer"} ($prayerTime)"
+                    } else {
+                        "Time for prayer"
+                    }
+
+                    val notifBuilder = NotificationCompat.Builder(context, WAKEUP_CHANNEL_ID)
+                        .setSmallIcon(R.mipmap.ic_launcher)
+                        .setContentTitle(title)
+                        .setContentText(body)
+                        .setPriority(NotificationCompat.PRIORITY_MAX)
+                        .setCategory(NotificationCompat.CATEGORY_ALARM)
+                        .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+                        .setOngoing(false)
+                        .setAutoCancel(true)
+                        .setSilent(true)
+                        .setContentIntent(fullScreenPendingIntent)
+                        .setFullScreenIntent(fullScreenPendingIntent, true)
+
+                    nm.notify(WAKEUP_NOTIFICATION_ID, notifBuilder.build())
+                }
+            } catch (_: Exception) {}
+
             try {
                 context.startActivity(launchIntent)
             } catch (_: Exception) {
                 try {
-                    val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
-                    if (nm != null) {
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
-                            nm.getNotificationChannel(WAKEUP_CHANNEL_ID) == null
-                        ) {
-                            val ch = NotificationChannel(
-                                WAKEUP_CHANNEL_ID,
-                                "Adhan Screen Wakeup",
-                                NotificationManager.IMPORTANCE_HIGH,
-                            ).apply {
-                                description = "Adhan notification at prayer time"
-                                setSound(null, null)
-                                enableVibration(false)
-                                setShowBadge(false)
-                                lockscreenVisibility = Notification.VISIBILITY_PUBLIC
-                            }
-                            nm.createNotificationChannel(ch)
-                        }
-
-                        val title = "Adhan: ${prayerName ?: "Prayer"}"
-                        val body = if (!prayerTime.isNullOrEmpty()) {
-                            "It is time for ${prayerName ?: "Prayer"} ($prayerTime)"
-                        } else {
-                            "Time for prayer"
-                        }
-
-                        val notifBuilder = NotificationCompat.Builder(context, WAKEUP_CHANNEL_ID)
-                            .setSmallIcon(R.mipmap.ic_launcher)
-                            .setContentTitle(title)
-                            .setContentText(body)
-                            .setPriority(NotificationCompat.PRIORITY_MAX)
-                            .setCategory(NotificationCompat.CATEGORY_ALARM)
-                            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
-                            .setOngoing(false)
-                            .setAutoCancel(true)
-                            .setSilent(true)
-                            .setContentIntent(fullScreenPendingIntent)
-                            .setFullScreenIntent(fullScreenPendingIntent, true)
-
-                        nm.notify(WAKEUP_NOTIFICATION_ID, notifBuilder.build())
-                    }
                     fullScreenPendingIntent.send()
                 } catch (_: Exception) {}
             }

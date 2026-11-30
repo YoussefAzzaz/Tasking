@@ -137,7 +137,7 @@ class _OmnibarDialogState extends State<OmnibarDialog> {
         category: 'HABITS',
         icon: Icons.track_changes_rounded,
         title: h.name,
-        subtitle: '${h.remindTime != null && h.remindTime!.trim().isNotEmpty ? "${h.remindTime} · " : ""}${h.streakDays}d streak',
+        subtitle: '${h.remindTime != null && h.remindTime!.trim().isNotEmpty ? "${h.remindTime} · " : ""}${h.streakDays}d consistency',
         onTap: () {
           Navigator.of(context).pop();
           widget.onNavigateToTab(2); // Prayer & Habits

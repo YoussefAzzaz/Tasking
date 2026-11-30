@@ -10,6 +10,7 @@ import 'package:axis/data/prayers/prayer_model.dart';
 import 'package:axis/data/prayers/prayer_repository.dart';
 import 'package:axis/data/prayers/prayer_completion_handler.dart';
 import 'package:axis/data/powersync_db.dart' show isDatabaseInitialized, db;
+import 'package:axis/domain/calendar_lane_layout.dart';
 import 'package:axis/domain/calendar_scheduler.dart';
 import 'package:axis/domain/recurrence_engine.dart';
 import 'package:axis/ui/tasks/create_task_sheet.dart';
@@ -18,6 +19,26 @@ import 'package:axis/ui/tasks/task_detail_sheet.dart';
 enum MobileCalendarViewMode {
   day,
   schedule,
+}
+
+enum MobileCalendarZoom {
+  comfortable(hourHeight: 120.0, label: '1x'),
+  spacious(hourHeight: 180.0, label: '1.5x'),
+  detailed(hourHeight: 240.0, label: '2x');
+
+  const MobileCalendarZoom({
+    required this.hourHeight,
+    required this.label,
+  });
+
+  final double hourHeight;
+  final String label;
+
+  MobileCalendarZoom get next => switch (this) {
+        MobileCalendarZoom.comfortable => MobileCalendarZoom.spacious,
+        MobileCalendarZoom.spacious => MobileCalendarZoom.detailed,
+        MobileCalendarZoom.detailed => MobileCalendarZoom.comfortable,
+      };
 }
 
 /// Cyber-minimalist mobile calendar featuring an interactive week strip,
@@ -58,7 +79,12 @@ class _MobileCalendarScreenState extends State<MobileCalendarScreen> {
 
   MobileCalendarViewMode _viewMode = MobileCalendarViewMode.day;
   bool _showCompletedTasks = true;
-  static const double _hourHeight = 64.0;
+  // Root cause: 64px/hour compressed 15-minute slots to 16px while clamping block height
+  // to 24px, causing consecutive blocks to overlap and visually drift from their timestamps.
+  // Defaulting to 120px/hour (30px per 15m) with optional 1.5x/2x zoom keeps every slot aligned.
+  MobileCalendarZoom _zoom = MobileCalendarZoom.comfortable;
+  double get _hourHeight => _zoom.hourHeight;
+  static const double _timelineTopPad = 12.0;
 
   StreamSubscription<List<Task>>? _taskSub;
   StreamSubscription<List<Habit>>? _habitSub;
@@ -331,13 +357,32 @@ class _MobileCalendarScreenState extends State<MobileCalendarScreen> {
     });
   }
 
+  void _cycleZoom() {
+    final oldHourHeight = _hourHeight;
+    final nextZoom = _zoom.next;
+    final currentOffset =
+        _gridScrollController.hasClients ? _gridScrollController.offset : 0.0;
+    final anchorHour = math.max(0.0, (currentOffset - _timelineTopPad) / oldHourHeight);
+
+    setState(() => _zoom = nextZoom);
+
+    if (_gridScrollController.hasClients) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!_gridScrollController.hasClients) return;
+        final nextOffset = (anchorHour * nextZoom.hourHeight + _timelineTopPad)
+            .clamp(0.0, _gridScrollController.position.maxScrollExtent);
+        _gridScrollController.jumpTo(nextOffset);
+      });
+    }
+  }
+
   void _goToToday() {
     final now = DateTime.now();
     setState(() {
       _selectedDate = now;
     });
     if (_gridScrollController.hasClients) {
-      final target = math.max(0.0, (now.hour - 1) * _hourHeight);
+      final target = math.max(0.0, (now.hour - 1) * _hourHeight + _timelineTopPad);
       _gridScrollController.animateTo(
         target,
         duration: const Duration(milliseconds: 350),
@@ -713,6 +758,50 @@ class _MobileCalendarScreenState extends State<MobileCalendarScreen> {
               ],
             ),
           ),
+          if (_viewMode == MobileCalendarViewMode.day) ...[
+            const SizedBox(width: 8),
+            InkWell(
+              key: const ValueKey('mobile_calendar_zoom_button'),
+              onTap: _cycleZoom,
+              borderRadius: BorderRadius.circular(8),
+              child: Container(
+                height: 30,
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                decoration: BoxDecoration(
+                  color: AxisColors.surfaceLowest,
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(
+                    color: _zoom == MobileCalendarZoom.comfortable
+                        ? AxisColors.borderSubtle
+                        : AxisColors.secondary.withValues(alpha: 0.55),
+                  ),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.zoom_in_rounded,
+                      size: 14,
+                      color: _zoom == MobileCalendarZoom.comfortable
+                          ? AxisColors.textMuted
+                          : AxisColors.secondary,
+                    ),
+                    const SizedBox(width: 3),
+                    Text(
+                      _zoom.label,
+                      style: AxisFonts.jetBrainsMono(
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w700,
+                        color: _zoom == MobileCalendarZoom.comfortable
+                            ? AxisColors.textMuted
+                            : AxisColors.secondarySoft,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
           const SizedBox(width: 8),
           // Selected date formatted
           Expanded(
@@ -784,13 +873,42 @@ class _MobileCalendarScreenState extends State<MobileCalendarScreen> {
     List<CalendarPrayerBlock> prayerBlocks,
   ) {
     const totalHours = 24;
-    const totalHeight = totalHours * _hourHeight;
+    final totalHeight = totalHours * _hourHeight + _timelineTopPad * 2;
     final now = DateTime.now();
     final isToday = _selectedDate.year == now.year &&
         _selectedDate.month == now.month &&
         _selectedDate.day == now.day;
     final currentMinute = now.hour * 60 + now.minute;
-    final currentLineTop = (currentMinute / 60.0) * _hourHeight;
+    final currentLineTop =
+        _timelineTopPad + (currentMinute / 60.0) * _hourHeight;
+    final showQuarterGuides = _hourHeight >= 180.0;
+
+    final ranges = <CalendarTimeRange>[
+      for (final p in prayerBlocks)
+        CalendarTimeRange(
+          id: 'prayer:${p.prayer.prayerCode}',
+          startMinute: p.startMinute,
+          endMinute: p.endMinute,
+        ),
+      for (final h in habitBlocks)
+        CalendarTimeRange(
+          id: 'habit:${h.habit.id}',
+          startMinute: h.startMinute,
+          endMinute: h.endMinute,
+        ),
+      for (final t in dayTasks)
+        () {
+          final startMin = CalendarScheduler.parseTimeToMinutes(t.dueTime) ??
+              CalendarScheduler.defaultDayStartMinutes;
+          final dur = CalendarScheduler.sanitizeDuration(t.estimateMin);
+          return CalendarTimeRange(
+            id: 'task:${t.id}',
+            startMinute: startMin,
+            endMinute: startMin + dur,
+          );
+        }(),
+    ];
+    final lanes = CalendarLaneLayout.computeLanes(ranges);
 
     return SingleChildScrollView(
       controller: _gridScrollController,
@@ -800,26 +918,69 @@ class _MobileCalendarScreenState extends State<MobileCalendarScreen> {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Left Time Gutter
+            // Left Time Gutter with :00 and :30 (plus :15/:45 when zoomed) labels
             SizedBox(
-              width: 52,
+              width: 54,
               child: Stack(
                 children: [
-                  for (var hour = 0; hour < totalHours; hour++)
+                  for (var hour = 0; hour < totalHours; hour++) ...[
                     Positioned(
-                      top: hour * _hourHeight - 7,
-                      left: 6,
+                      top: _timelineTopPad + hour * _hourHeight - 7,
+                      left: 4,
                       right: 6,
                       child: Text(
                         '${hour.toString().padLeft(2, '0')}:00',
                         style: AxisFonts.jetBrainsMono(
-                          fontSize: 10,
-                          color: AxisColors.textDim,
-                          fontWeight: FontWeight.w600,
+                          fontSize: 10.5,
+                          color: AxisColors.textMuted,
+                          fontWeight: FontWeight.w700,
                         ),
                         textAlign: TextAlign.right,
                       ),
                     ),
+                    Positioned(
+                      top: _timelineTopPad + (hour + 0.5) * _hourHeight - 6,
+                      left: 4,
+                      right: 6,
+                      child: Text(
+                        '${hour.toString().padLeft(2, '0')}:30',
+                        style: AxisFonts.jetBrainsMono(
+                          fontSize: 9,
+                          color: AxisColors.textDim.withValues(alpha: 0.7),
+                          fontWeight: FontWeight.w500,
+                        ),
+                        textAlign: TextAlign.right,
+                      ),
+                    ),
+                    if (showQuarterGuides) ...[
+                      Positioned(
+                        top: _timelineTopPad + (hour + 0.25) * _hourHeight - 6,
+                        left: 4,
+                        right: 6,
+                        child: Text(
+                          '${hour.toString().padLeft(2, '0')}:15',
+                          style: AxisFonts.jetBrainsMono(
+                            fontSize: 8.5,
+                            color: AxisColors.textDim.withValues(alpha: 0.5),
+                          ),
+                          textAlign: TextAlign.right,
+                        ),
+                      ),
+                      Positioned(
+                        top: _timelineTopPad + (hour + 0.75) * _hourHeight - 6,
+                        left: 4,
+                        right: 6,
+                        child: Text(
+                          '${hour.toString().padLeft(2, '0')}:45',
+                          style: AxisFonts.jetBrainsMono(
+                            fontSize: 8.5,
+                            color: AxisColors.textDim.withValues(alpha: 0.5),
+                          ),
+                          textAlign: TextAlign.right,
+                        ),
+                      ),
+                    ],
+                  ],
                 ],
               ),
             ),
@@ -829,99 +990,156 @@ class _MobileCalendarScreenState extends State<MobileCalendarScreen> {
 
             // Right Scheduling Canvas
             Expanded(
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onDoubleTapDown: (tap) {
-                  final clickedMin =
-                      ((tap.localPosition.dy / _hourHeight) * 60).round().clamp(0, 23 * 60 + 45);
-                  final snapped = (clickedMin ~/ 15) * 15;
-                  final timeStr = CalendarScheduler.formatMinutes(snapped);
-                  _openCreateTask(date: _selectedDate, time: timeStr);
-                },
-                child: Stack(
-                  children: [
-                    // Hour grid lines
-                    for (var hour = 0; hour < totalHours; hour++)
-                      Positioned(
-                        top: hour * _hourHeight,
-                        left: 0,
-                        right: 0,
-                        child: Container(
-                          height: 1,
-                          color: AxisColors.borderSubtle.withValues(alpha: 0.35),
-                        ),
-                      ),
-                    // Half-hour dashed/subtle lines
-                    for (var hour = 0; hour < totalHours; hour++)
-                      Positioned(
-                        top: (hour + 0.5) * _hourHeight,
-                        left: 0,
-                        right: 0,
-                        child: Container(
-                          height: 1,
-                          color: AxisColors.borderSubtle.withValues(alpha: 0.15),
-                        ),
-                      ),
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final canvasWidth = constraints.maxWidth;
+                  return GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onDoubleTapDown: (tap) {
+                      final relY = math.max(0.0, tap.localPosition.dy - _timelineTopPad);
+                      final clickedMin = ((relY / _hourHeight) * 60)
+                          .round()
+                          .clamp(0, 23 * 60 + 45);
+                      final snapped = (clickedMin ~/ 15) * 15;
+                      final timeStr = CalendarScheduler.formatMinutes(snapped);
+                      _openCreateTask(date: _selectedDate, time: timeStr);
+                    },
+                    child: Stack(
+                      children: [
+                        // Hour grid lines
+                        for (var hour = 0; hour <= totalHours; hour++)
+                          Positioned(
+                            top: _timelineTopPad + hour * _hourHeight,
+                            left: 0,
+                            right: 0,
+                            child: Container(
+                              height: 1,
+                              color: AxisColors.borderSubtle.withValues(alpha: 0.42),
+                            ),
+                          ),
+                        // Half-hour lines
+                        for (var hour = 0; hour < totalHours; hour++)
+                          Positioned(
+                            top: _timelineTopPad + (hour + 0.5) * _hourHeight,
+                            left: 0,
+                            right: 0,
+                            child: Container(
+                              height: 1,
+                              color: AxisColors.borderSubtle.withValues(alpha: 0.2),
+                            ),
+                          ),
+                        // Quarter-hour subtle lines
+                        for (var hour = 0; hour < totalHours; hour++) ...[
+                          Positioned(
+                            top: _timelineTopPad + (hour + 0.25) * _hourHeight,
+                            left: 0,
+                            right: 0,
+                            child: Container(
+                              height: 1,
+                              color: AxisColors.borderSubtle.withValues(alpha: 0.08),
+                            ),
+                          ),
+                          Positioned(
+                            top: _timelineTopPad + (hour + 0.75) * _hourHeight,
+                            left: 0,
+                            right: 0,
+                            child: Container(
+                              height: 1,
+                              color: AxisColors.borderSubtle.withValues(alpha: 0.08),
+                            ),
+                          ),
+                        ],
 
-                    // Prayers Blocks
-                    for (final prayer in prayerBlocks)
-                      _buildMobilePrayerBlock(dateStr, prayer),
+                        // Prayers Blocks
+                        for (final prayer in prayerBlocks)
+                          _buildMobilePrayerBlock(
+                            dateStr,
+                            prayer,
+                            canvasWidth: canvasWidth,
+                            lane: lanes['prayer:${prayer.prayer.prayerCode}'],
+                          ),
 
-                    // Habits Blocks
-                    for (final habit in habitBlocks)
-                      _buildMobileHabitBlock(dateStr, habit),
+                        // Habits Blocks
+                        for (final habit in habitBlocks)
+                          _buildMobileHabitBlock(
+                            dateStr,
+                            habit,
+                            canvasWidth: canvasWidth,
+                            lane: lanes['habit:${habit.habit.id}'],
+                          ),
 
-                    // Task Blocks
-                    for (final task in dayTasks)
-                      _buildMobileTaskBlock(dateStr, task),
+                        // Task Blocks
+                        for (final task in dayTasks)
+                          _buildMobileTaskBlock(
+                            dateStr,
+                            task,
+                            canvasWidth: canvasWidth,
+                            lane: lanes['task:${task.id}'],
+                          ),
 
-                    // Live Red/Cyan Laser Time Indicator Line (Today only)
-                    if (isToday)
-                      Positioned(
-                        top: currentLineTop - 1,
-                        left: 0,
-                        right: 0,
-                        child: Row(
-                          children: [
-                            Container(
-                              width: 8,
-                              height: 8,
-                              decoration: const BoxDecoration(
-                                color: AxisColors.danger,
-                                shape: BoxShape.circle,
-                                boxShadow: [
-                                  BoxShadow(
+                        // Live Time Indicator Line (Today only)
+                        if (isToday)
+                          Positioned(
+                            top: currentLineTop - 4,
+                            left: 0,
+                            right: 0,
+                            child: Row(
+                              children: [
+                                Container(
+                                  width: 8,
+                                  height: 8,
+                                  decoration: const BoxDecoration(
                                     color: AxisColors.danger,
-                                    blurRadius: 6,
+                                    shape: BoxShape.circle,
+                                    boxShadow: [
+                                      BoxShadow(
+                                        color: AxisColors.danger,
+                                        blurRadius: 6,
+                                      ),
+                                    ],
                                   ),
-                                ],
-                              ),
-                            ),
-                            Expanded(
-                              child: Container(
-                                height: 2,
-                                decoration: BoxDecoration(
-                                  color: AxisColors.danger,
-                                  boxShadow: [
-                                    BoxShadow(
-                                      color: AxisColors.danger.withValues(alpha: 0.5),
-                                      blurRadius: 4,
-                                    ),
-                                  ],
                                 ),
-                              ),
+                                Expanded(
+                                  child: Container(
+                                    height: 2,
+                                    decoration: BoxDecoration(
+                                      color: AxisColors.danger,
+                                      boxShadow: [
+                                        BoxShadow(
+                                          color: AxisColors.danger.withValues(alpha: 0.5),
+                                          blurRadius: 4,
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ),
-                          ],
-                        ),
-                      ),
-                  ],
-                ),
+                          ),
+                      ],
+                    ),
+                  );
+                },
               ),
             ),
           ],
         ),
       ),
     );
+  }
+
+  ({double left, double width}) _laneGeometry(
+    double canvasWidth,
+    CalendarLanePlacement? lane,
+  ) {
+    const outerMargin = 6.0;
+    const laneGap = 4.0;
+    final usableWidth = math.max(80.0, canvasWidth - outerMargin * 2);
+    final count = lane?.laneCount ?? 1;
+    final index = lane?.laneIndex ?? 0;
+    final colWidth = (usableWidth - laneGap * (count - 1)) / count;
+    final left = outerMargin + index * (colWidth + laneGap);
+    return (left: left, width: colWidth);
   }
 
   static Color _prayerColor(String raw) {
@@ -934,26 +1152,32 @@ class _MobileCalendarScreenState extends State<MobileCalendarScreen> {
     return const Color(0xFF06B6D4);
   }
 
-  Widget _buildMobilePrayerBlock(String dateStr, CalendarPrayerBlock block) {
-    final top = (block.startMinute / 60.0) * _hourHeight;
-    final height = math.max((block.durationMin / 60.0) * _hourHeight, 20.0);
+  Widget _buildMobilePrayerBlock(
+    String dateStr,
+    CalendarPrayerBlock block, {
+    required double canvasWidth,
+    CalendarLanePlacement? lane,
+  }) {
+    final top = _timelineTopPad + (block.startMinute / 60.0) * _hourHeight;
+    final height = math.max((block.durationMin / 60.0) * _hourHeight - 2.0, 26.0);
+    final geo = _laneGeometry(canvasWidth, lane);
     final isDone = _isPrayerDone(dateStr, block);
     final color = _prayerColor(block.prayer.prayerCode);
 
     return Positioned(
       top: top,
-      left: 4,
-      right: 4,
+      left: geo.left,
+      width: geo.width,
       height: height,
       child: GestureDetector(
         key: ValueKey('mobile_prayer_${dateStr}_${block.prayer.prayerCode}'),
         onTap: () => _togglePrayerForDate(dateStr, block),
         behavior: HitTestBehavior.opaque,
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
           decoration: BoxDecoration(
             color: isDone ? color.withValues(alpha: 0.08) : color.withValues(alpha: 0.16),
-            borderRadius: BorderRadius.circular(6),
+            borderRadius: BorderRadius.circular(8),
             border: Border.all(
               color: isDone ? color.withValues(alpha: 0.3) : color.withValues(alpha: 0.6),
               width: 1,
@@ -967,23 +1191,29 @@ class _MobileCalendarScreenState extends State<MobileCalendarScreen> {
                 color: color,
               ),
               const SizedBox(width: 5),
-              Text(
-                block.prayer.name,
-                style: AxisFonts.spaceGrotesk(
-                  fontSize: 10.5,
-                  fontWeight: FontWeight.bold,
-                  color: isDone ? AxisColors.textDim : Colors.white,
-                  decoration: isDone ? TextDecoration.lineThrough : null,
+              Expanded(
+                child: Text(
+                  block.prayer.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AxisFonts.spaceGrotesk(
+                    fontSize: 11,
+                    fontWeight: FontWeight.bold,
+                    color: isDone ? AxisColors.textDim : Colors.white,
+                    decoration: isDone ? TextDecoration.lineThrough : null,
+                  ),
                 ),
               ),
-              const Spacer(),
-              Text(
-                block.startTimeFormatted,
-                style: AxisFonts.jetBrainsMono(
-                  fontSize: 9.5,
-                  color: AxisColors.textDim,
+              if (geo.width >= 130) ...[
+                const SizedBox(width: 4),
+                Text(
+                  block.startTimeFormatted,
+                  style: AxisFonts.jetBrainsMono(
+                    fontSize: 9.5,
+                    color: AxisColors.textDim,
+                  ),
                 ),
-              ),
+              ],
             ],
           ),
         ),
@@ -991,26 +1221,32 @@ class _MobileCalendarScreenState extends State<MobileCalendarScreen> {
     );
   }
 
-  Widget _buildMobileHabitBlock(String dateStr, CalendarHabitBlock block) {
-    final top = (block.startMinute / 60.0) * _hourHeight;
-    final height = math.max((block.durationMin / 60.0) * _hourHeight, 20.0);
+  Widget _buildMobileHabitBlock(
+    String dateStr,
+    CalendarHabitBlock block, {
+    required double canvasWidth,
+    CalendarLanePlacement? lane,
+  }) {
+    final top = _timelineTopPad + (block.startMinute / 60.0) * _hourHeight;
+    final height = math.max((block.durationMin / 60.0) * _hourHeight - 2.0, 26.0);
+    final geo = _laneGeometry(canvasWidth, lane);
     final isDone = _isHabitDone(dateStr, block);
     const color = Color(0xFF3B82F6); // Dedicated Blue color for habits
 
     return Positioned(
       top: top,
-      left: 4,
-      right: 4,
+      left: geo.left,
+      width: geo.width,
       height: height,
       child: GestureDetector(
         key: ValueKey('mobile_habit_${dateStr}_${block.habit.id}'),
         onTap: () => _toggleHabitForDate(dateStr, block),
         behavior: HitTestBehavior.opaque,
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
           decoration: BoxDecoration(
             color: isDone ? color.withValues(alpha: 0.08) : color.withValues(alpha: 0.16),
-            borderRadius: BorderRadius.circular(6),
+            borderRadius: BorderRadius.circular(8),
             border: Border.all(
               color: isDone ? color.withValues(alpha: 0.3) : color.withValues(alpha: 0.6),
               width: 1,
@@ -1028,21 +1264,25 @@ class _MobileCalendarScreenState extends State<MobileCalendarScreen> {
                 child: Text(
                   block.habit.name,
                   style: AxisFonts.spaceGrotesk(
-                    fontSize: 10.5,
+                    fontSize: 11,
                     fontWeight: FontWeight.bold,
                     color: isDone ? AxisColors.textDim : Colors.white,
                     decoration: isDone ? TextDecoration.lineThrough : null,
                   ),
+                  maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
-              Text(
-                block.startTimeFormatted,
-                style: AxisFonts.jetBrainsMono(
-                  fontSize: 9.5,
-                  color: AxisColors.textDim,
+              if (geo.width >= 130) ...[
+                const SizedBox(width: 4),
+                Text(
+                  block.startTimeFormatted,
+                  style: AxisFonts.jetBrainsMono(
+                    fontSize: 9.5,
+                    color: AxisColors.textDim,
+                  ),
                 ),
-              ),
+              ],
             ],
           ),
         ),
@@ -1050,21 +1290,31 @@ class _MobileCalendarScreenState extends State<MobileCalendarScreen> {
     );
   }
 
-  Widget _buildMobileTaskBlock(String dateStr, Task task) {
+  Widget _buildMobileTaskBlock(
+    String dateStr,
+    Task task, {
+    required double canvasWidth,
+    CalendarLanePlacement? lane,
+  }) {
     final startMin = CalendarScheduler.parseTimeToMinutes(task.dueTime) ??
         CalendarScheduler.defaultDayStartMinutes;
     final duration = CalendarScheduler.sanitizeDuration(task.estimateMin);
-    final top = (startMin / 60.0) * _hourHeight;
-    final height = math.max((duration / 60.0) * _hourHeight, 24.0);
+    final endMin = startMin + duration;
+    final top = _timelineTopPad + (startMin / 60.0) * _hourHeight;
+    final height = math.max((duration / 60.0) * _hourHeight - 2.0, 28.0);
+    final geo = _laneGeometry(canvasWidth, lane);
     final isDone = task.isCompleted;
     final pColor = isDone ? AxisColors.tertiary : _priorityColor(task.priority);
     final pLabel = _priorityLabel(task.priority);
+    final timeRange =
+        '${CalendarScheduler.formatMinutes(startMin)} - ${CalendarScheduler.formatMinutes(endMin)}';
+    final isMultiLine = height >= 52.0;
 
     return Positioned(
       key: ValueKey('mobile_task_${task.id}'),
       top: top,
-      left: 4,
-      right: 4,
+      left: geo.left,
+      width: geo.width,
       height: height,
       child: GestureDetector(
         onTap: () => _openTaskDetail(task),
@@ -1074,72 +1324,152 @@ class _MobileCalendarScreenState extends State<MobileCalendarScreen> {
             color: isDone
                 ? AxisColors.tertiary.withValues(alpha: 0.09)
                 : pColor.withValues(alpha: 0.18),
-            borderRadius: BorderRadius.circular(6),
+            borderRadius: BorderRadius.circular(8),
             border: Border.all(
               color: isDone
                   ? AxisColors.tertiary.withValues(alpha: 0.35)
-                  : pColor.withValues(alpha: 0.5),
+                  : pColor.withValues(alpha: 0.55),
               width: 1,
             ),
           ),
           child: Row(
+            crossAxisAlignment: isMultiLine
+                ? CrossAxisAlignment.stretch
+                : CrossAxisAlignment.center,
             children: [
-              // Left priority indicator strip
               Container(
-                width: 3.5,
+                width: 4,
                 decoration: BoxDecoration(
                   color: isDone ? AxisColors.tertiary : pColor,
-                  borderRadius: const BorderRadius.horizontal(left: Radius.circular(5)),
+                  borderRadius:
+                      const BorderRadius.horizontal(left: Radius.circular(7)),
                 ),
               ),
-              const SizedBox(width: 6),
-              if (isDone) ...[
-                const Icon(
-                  Icons.check_circle_rounded,
-                  color: AxisColors.tertiary,
-                  size: 13,
-                ),
-                const SizedBox(width: 4),
-              ],
-              if (task.isRecurring) ...[
-                Icon(
-                  Icons.repeat_rounded,
-                  color: isDone ? AxisColors.tertiary : pColor,
-                  size: 12,
-                ),
-                const SizedBox(width: 4),
-              ],
-              Text(
-                pLabel,
-                style: AxisFonts.jetBrainsMono(
-                  fontSize: 9.5,
-                  fontWeight: FontWeight.bold,
-                  color: isDone ? AxisColors.tertiary : pColor,
-                ),
-              ),
-              const SizedBox(width: 5),
+              const SizedBox(width: 8),
               Expanded(
-                child: Text(
-                  task.title,
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
-                    color: isDone ? AxisColors.textMuted : AxisColors.textHigh,
-                    decoration: isDone ? TextDecoration.lineThrough : null,
-                    decorationColor: AxisColors.textDim,
-                  ),
-                  maxLines: height < 40 ? 1 : 2,
-                  overflow: TextOverflow.ellipsis,
-                ),
+                child: isMultiLine
+                    ? Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 6),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Row(
+                              children: [
+                                if (isDone) ...[
+                                  const Icon(
+                                    Icons.check_circle_rounded,
+                                    color: AxisColors.tertiary,
+                                    size: 13,
+                                  ),
+                                  const SizedBox(width: 4),
+                                ],
+                                if (task.isRecurring) ...[
+                                  Icon(
+                                    Icons.repeat_rounded,
+                                    color: isDone ? AxisColors.tertiary : pColor,
+                                    size: 12,
+                                  ),
+                                  const SizedBox(width: 4),
+                                ],
+                                Text(
+                                  pLabel,
+                                  style: AxisFonts.jetBrainsMono(
+                                    fontSize: 9.5,
+                                    fontWeight: FontWeight.bold,
+                                    color: isDone ? AxisColors.tertiary : pColor,
+                                  ),
+                                ),
+                                const SizedBox(width: 6),
+                                Expanded(
+                                  child: Text(
+                                    task.title,
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w600,
+                                      color: isDone
+                                          ? AxisColors.textMuted
+                                          : AxisColors.textHigh,
+                                      decoration: isDone
+                                          ? TextDecoration.lineThrough
+                                          : null,
+                                      decorationColor: AxisColors.textDim,
+                                    ),
+                                    maxLines: height >= 90 ? 2 : 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 3),
+                            Text(
+                              '$timeRange · ${duration}m',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: AxisFonts.jetBrainsMono(
+                                fontSize: 10,
+                                color: AxisColors.textMuted,
+                              ),
+                            ),
+                          ],
+                        ),
+                      )
+                    : Row(
+                        children: [
+                          if (isDone) ...[
+                            const Icon(
+                              Icons.check_circle_rounded,
+                              color: AxisColors.tertiary,
+                              size: 13,
+                            ),
+                            const SizedBox(width: 4),
+                          ],
+                          if (task.isRecurring) ...[
+                            Icon(
+                              Icons.repeat_rounded,
+                              color: isDone ? AxisColors.tertiary : pColor,
+                              size: 12,
+                            ),
+                            const SizedBox(width: 4),
+                          ],
+                          Text(
+                            pLabel,
+                            style: AxisFonts.jetBrainsMono(
+                              fontSize: 9.5,
+                              fontWeight: FontWeight.bold,
+                              color: isDone ? AxisColors.tertiary : pColor,
+                            ),
+                          ),
+                          const SizedBox(width: 5),
+                          Expanded(
+                            child: Text(
+                              task.title,
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w600,
+                                color: isDone
+                                    ? AxisColors.textMuted
+                                    : AxisColors.textHigh,
+                                decoration:
+                                    isDone ? TextDecoration.lineThrough : null,
+                                decorationColor: AxisColors.textDim,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          if (geo.width >= 150)
+                            Text(
+                              '${CalendarScheduler.formatMinutes(startMin)} · ${duration}m',
+                              style: AxisFonts.jetBrainsMono(
+                                fontSize: 9.5,
+                                color: AxisColors.textDim,
+                              ),
+                            ),
+                        ],
+                      ),
               ),
-              Text(
-                '${CalendarScheduler.formatMinutes(startMin)} · ${duration}m',
-                style: AxisFonts.jetBrainsMono(
-                  fontSize: 9.5,
-                  color: AxisColors.textDim,
-                ),
-              ),
-              const SizedBox(width: 6),
+              const SizedBox(width: 8),
             ],
           ),
         ),

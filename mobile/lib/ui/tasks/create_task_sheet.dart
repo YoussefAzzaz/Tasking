@@ -10,6 +10,7 @@ import 'package:axis/ui/tasks/widgets/task_form_widgets.dart';
 import 'package:axis/ui/tasks/widgets/project_selector_field.dart';
 import 'package:axis/ui/tasks/widgets/tag_selector_field.dart';
 import 'package:axis/ui/tasks/widgets/task_duration_picker_sheet.dart';
+import 'package:axis/ui/tasks/widgets/task_time_picker_sheet.dart';
 import 'package:axis/ui/tasks/widgets/task_priority_selector.dart';
 import 'package:axis/ui/tasks/widgets/task_description_editor.dart';
 import 'package:axis/ui/tasks/widgets/task_date_picker_row.dart';
@@ -24,6 +25,7 @@ export 'package:axis/ui/tasks/widgets/task_form_widgets.dart';
 export 'package:axis/ui/tasks/widgets/project_selector_field.dart';
 export 'package:axis/ui/tasks/widgets/tag_selector_field.dart';
 export 'package:axis/ui/tasks/widgets/task_duration_picker_sheet.dart';
+export 'package:axis/ui/tasks/widgets/task_time_picker_sheet.dart';
 export 'package:axis/ui/tasks/widgets/task_priority_selector.dart';
 export 'package:axis/ui/tasks/widgets/task_description_editor.dart';
 export 'package:axis/ui/tasks/widgets/task_date_picker_row.dart';
@@ -77,8 +79,9 @@ class _CreateTaskSheetState extends State<CreateTaskSheet> {
   DateTime? _selectedDate = DateTime.now();
   TimeOfDay? _selectedTime;
   int _estimateMin = 15;
-  bool _isWeekly = false;
+  TaskRepeatMode _repeatMode = TaskRepeatMode.once;
   Set<int> _weeklyDays = {};
+  DateTime? _recurrenceEndDate;
   String? _otherRecurrenceRule;
   bool _saving = false;
   String? _errorText;
@@ -130,11 +133,15 @@ class _CreateTaskSheetState extends State<CreateTaskSheet> {
           : 15;
       if (t.recurrenceRule != null && t.recurrenceRule!.trim().isNotEmpty) {
         if (RecurrenceEngine.isWeeklyRule(t.recurrenceRule)) {
-          _isWeekly = true;
+          _repeatMode = TaskRepeatMode.weekly;
           _weeklyDays = RecurrenceEngine.parseWeeklyDays(
             t.recurrenceRule,
             fallbackDate: _selectedDate ?? now,
           );
+          _recurrenceEndDate = RecurrenceEngine.parseUntilDate(t.recurrenceRule);
+        } else if (RecurrenceEngine.isDailyRule(t.recurrenceRule)) {
+          _repeatMode = TaskRepeatMode.daily;
+          _recurrenceEndDate = RecurrenceEngine.parseUntilDate(t.recurrenceRule);
         } else {
           _otherRecurrenceRule = t.recurrenceRule!.trim();
         }
@@ -226,17 +233,27 @@ class _CreateTaskSheetState extends State<CreateTaskSheet> {
     } catch (_) {}
   }
 
+  void _addTagByName(String rawTag) {
+    final raw = rawTag.trim().replaceAll('@', '');
+    if (raw.isEmpty) return;
+    final existingMatch = _existingTags
+        .where((t) => t.toLowerCase() == raw.toLowerCase())
+        .firstOrNull;
+    final resolved = existingMatch ?? raw;
+    setState(() {
+      _selectedTags.add(resolved);
+      if (!_existingTags.contains(resolved)) {
+        _existingTags.add(resolved);
+        _existingTags.sort();
+      }
+    });
+  }
+
   void _addCurrentTag() {
     final raw = _tagInputController.text.trim().replaceAll('@', '');
     if (raw.isNotEmpty) {
-      setState(() {
-        _selectedTags.add(raw);
-        if (!_existingTags.contains(raw)) {
-          _existingTags.add(raw);
-          _existingTags.sort();
-        }
-        _tagInputController.clear();
-      });
+      _addTagByName(raw);
+      _tagInputController.clear();
     }
   }
 
@@ -265,13 +282,55 @@ class _CreateTaskSheetState extends State<CreateTaskSheet> {
     if (picked != null) {
       setState(() {
         _selectedDate = picked;
-        if (_isWeekly) {
-          if (_weeklyDays.length <= 1) {
-            _weeklyDays = {picked.weekday};
-          } else {
-            _weeklyDays = {..._weeklyDays, picked.weekday};
+        if (_recurrenceEndDate != null) {
+          final pickedDay = DateTime(picked.year, picked.month, picked.day);
+          final endDay = DateTime(
+            _recurrenceEndDate!.year,
+            _recurrenceEndDate!.month,
+            _recurrenceEndDate!.day,
+          );
+          if (pickedDay.isAfter(endDay)) {
+            _recurrenceEndDate = null;
           }
         }
+        if (_repeatMode == TaskRepeatMode.weekly && _weeklyDays.isEmpty) {
+          _weeklyDays = {picked.weekday};
+        }
+      });
+    }
+  }
+
+  Future<void> _pickRecurrenceEndDate() async {
+    final now = DateTime.now();
+    final startBase = _selectedDate ?? now;
+    final firstDate = DateTime(startBase.year, startBase.month, startBase.day);
+    final initial = (_recurrenceEndDate != null &&
+            !_recurrenceEndDate!.isBefore(firstDate))
+        ? _recurrenceEndDate!
+        : firstDate.add(const Duration(days: 30));
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: initial,
+      firstDate: firstDate,
+      lastDate: firstDate.add(const Duration(days: 365 * 5)),
+      builder: (context, child) {
+        return Theme(
+          data: AxisTheme.dark.copyWith(
+            colorScheme: const ColorScheme.dark(
+              primary: AxisColors.primary,
+              onPrimary: AxisColors.textHigh,
+              surface: AxisColors.surfaceHigh,
+              onSurface: AxisColors.textHigh,
+            ),
+          ),
+          child: child!,
+        );
+      },
+    );
+
+    if (picked != null) {
+      setState(() {
+        _recurrenceEndDate = DateTime(picked.year, picked.month, picked.day);
       });
     }
   }
@@ -293,38 +352,42 @@ class _CreateTaskSheetState extends State<CreateTaskSheet> {
           hour: CalendarScheduler.defaultTodayTaskStartMinute(now) ~/ 60,
           minute: CalendarScheduler.defaultTodayTaskStartMinute(now) % 60,
         );
-    final picked = await showTimePicker(
+    await TaskTimePickerSheet.show(
       context: context,
       initialTime: initial,
-      builder: (context, child) {
-        return Theme(
-          data: AxisTheme.dark.copyWith(
-            colorScheme: const ColorScheme.dark(
-              primary: AxisColors.primary,
-              onPrimary: AxisColors.textHigh,
-              surface: AxisColors.surfaceHigh,
-              onSurface: AxisColors.textHigh,
-            ),
-          ),
-          child: child!,
-        );
+      isDesktop: widget.isDesktop,
+      onApplied: (picked) {
+        setState(() {
+          _selectedTime = picked;
+          _selectedDate ??= DateTime.now();
+        });
+      },
+      onCleared: () {
+        setState(() => _selectedTime = null);
       },
     );
-    if (picked != null) {
-      setState(() => _selectedTime = picked);
-    }
   }
 
-  void _handleWeeklyChanged(bool enabled) {
+  void _handleRepeatModeChanged(TaskRepeatMode mode) {
     final now = DateTime.now();
     setState(() {
-      _isWeekly = enabled;
-      if (enabled) {
+      _repeatMode = mode;
+      if (mode == TaskRepeatMode.once) {
+        _recurrenceEndDate = null;
+      } else if (mode == TaskRepeatMode.daily) {
         _otherRecurrenceRule = null;
+        _selectedDate ??= DateTime(now.year, now.month, now.day);
+        _selectedTime ??= const TimeOfDay(hour: 8, minute: 30);
+      } else if (mode == TaskRepeatMode.weekly) {
+        _otherRecurrenceRule = null;
+        final baseDate = _selectedDate ?? now;
         if (_weeklyDays.isEmpty) {
-          _weeklyDays = {(_selectedDate ?? now).weekday};
+          _weeklyDays = {baseDate.weekday};
         }
-        _selectedDate = RecurrenceEngine.nextMatchingWeekdayDate(now, _weeklyDays);
+        _selectedDate = RecurrenceEngine.nextMatchingWeekdayDate(
+          baseDate,
+          _weeklyDays,
+        );
         _selectedTime ??= const TimeOfDay(hour: 8, minute: 30);
       }
     });
@@ -339,12 +402,14 @@ class _CreateTaskSheetState extends State<CreateTaskSheet> {
           next.remove(weekday);
         }
       } else {
-        // When switching from a single day, replace it if tapping another day?
-        // Allowing multi-select while toggling cleanly lets users pick 1 or multiple days:
         next.add(weekday);
       }
       _weeklyDays = next;
-      _selectedDate = RecurrenceEngine.nextMatchingWeekdayDate(now, _weeklyDays);
+      final baseDate = _selectedDate ?? now;
+      if (!_weeklyDays.contains(baseDate.weekday)) {
+        _selectedDate =
+            RecurrenceEngine.nextMatchingWeekdayDate(baseDate, _weeklyDays);
+      }
     });
   }
 
@@ -363,9 +428,41 @@ class _CreateTaskSheetState extends State<CreateTaskSheet> {
     try {
       final now = DateTime.now();
       DateTime? effectiveDate = _selectedDate;
-      if (_isWeekly && _weeklyDays.isNotEmpty) {
-        if (effectiveDate == null || !_weeklyDays.contains(effectiveDate.weekday)) {
-          effectiveDate = RecurrenceEngine.nextMatchingWeekdayDate(now, _weeklyDays);
+      if (_repeatMode == TaskRepeatMode.weekly && _weeklyDays.isNotEmpty) {
+        final anchorBase = effectiveDate ?? now;
+        if (!_weeklyDays.contains(anchorBase.weekday)) {
+          effectiveDate = RecurrenceEngine.nextMatchingWeekdayDate(
+            anchorBase,
+            _weeklyDays,
+          );
+        } else {
+          effectiveDate = anchorBase;
+        }
+      } else if (_repeatMode == TaskRepeatMode.daily) {
+        effectiveDate ??= DateTime(now.year, now.month, now.day);
+      }
+
+      if (_repeatMode != TaskRepeatMode.once &&
+          effectiveDate != null &&
+          _recurrenceEndDate != null) {
+        final startDay = DateTime(
+          effectiveDate.year,
+          effectiveDate.month,
+          effectiveDate.day,
+        );
+        final endDay = DateTime(
+          _recurrenceEndDate!.year,
+          _recurrenceEndDate!.month,
+          _recurrenceEndDate!.day,
+        );
+        if (endDay.isBefore(startDay)) {
+          setState(() {
+            _saving = false;
+            _errorText = context.isArabic
+                ? 'يجب أن يكون تاريخ النهاية بعد تاريخ البداية أو مساوياً له'
+                : 'End date must be on or after the start date';
+          });
+          return;
         }
       }
 
@@ -383,10 +480,18 @@ class _CreateTaskSheetState extends State<CreateTaskSheet> {
         dueTimeStr = CalendarScheduler.defaultTodayTaskTimeString(now);
       }
 
-      final String? recurrenceRule = _isWeekly
-          ? RecurrenceEngine.buildWeeklyRule(_weeklyDays)
-          : _otherRecurrenceRule;
-      final bool clearRecurrence = !_isWeekly && _otherRecurrenceRule == null;
+      final String? recurrenceRule = switch (_repeatMode) {
+        TaskRepeatMode.weekly => RecurrenceEngine.buildWeeklyRule(
+            _weeklyDays,
+            untilDate: _recurrenceEndDate,
+          ),
+        TaskRepeatMode.daily => RecurrenceEngine.buildDailyRule(
+            untilDate: _recurrenceEndDate,
+          ),
+        TaskRepeatMode.once => _otherRecurrenceRule,
+      };
+      final bool clearRecurrence =
+          _repeatMode == TaskRepeatMode.once && _otherRecurrenceRule == null;
 
       bool displaceConflicting = false;
 
@@ -543,25 +648,13 @@ class _CreateTaskSheetState extends State<CreateTaskSheet> {
       onClearDate: () => setState(() {
         _selectedDate = null;
         _selectedTime = null;
-        _isWeekly = false;
+        _repeatMode = TaskRepeatMode.once;
+        _recurrenceEndDate = null;
       }),
       onPickDuration: _pickDuration,
       onClearDuration: () => setState(() => _estimateMin = 15),
       onSelectEstimateMin: (min) =>
           setState(() => _estimateMin = (min > 0) ? min : 15),
-      onSelectQuickDate: (date) {
-        setState(() {
-          _selectedDate = date;
-          if (_isWeekly) {
-            _weeklyDays = {date.weekday};
-          }
-          final now = DateTime.now();
-          if (date.year == now.year && date.month == now.month && date.day == now.day) {
-            final defMin = CalendarScheduler.defaultTodayTaskStartMinute(now);
-            _selectedTime ??= TimeOfDay(hour: defMin ~/ 60, minute: defMin % 60);
-          }
-        });
-      },
       selectedTime: _selectedTime,
       onPickTime: _pickTime,
       onClearTime: () => setState(() => _selectedTime = null),
@@ -570,10 +663,15 @@ class _CreateTaskSheetState extends State<CreateTaskSheet> {
 
   Widget _buildRecurrenceField(BuildContext context) {
     return TaskRecurrenceSelector(
-      isWeekly: _isWeekly,
+      repeatMode: _repeatMode,
       selectedWeekdays: _weeklyDays,
-      onWeeklyChanged: _handleWeeklyChanged,
+      onRepeatModeChanged: _handleRepeatModeChanged,
       onToggleWeekday: _handleToggleWeekday,
+      startDate: _selectedDate,
+      endDate: _recurrenceEndDate,
+      onPickStartDate: _pickDate,
+      onPickEndDate: _pickRecurrenceEndDate,
+      onClearEndDate: () => setState(() => _recurrenceEndDate = null),
       otherRecurrenceRule: _otherRecurrenceRule,
       onClearOtherRecurrence: () => setState(() => _otherRecurrenceRule = null),
       selectedTime: _selectedTime,
@@ -588,6 +686,7 @@ class _CreateTaskSheetState extends State<CreateTaskSheet> {
       selectedProject: _selectedProject,
       existingProjects: _existingProjects,
       isOpen: _showProjectDropdown,
+      usePickerSheet: !widget.isDesktop,
       onOpenChanged: (open) {
         setState(() {
           _showProjectDropdown = open;
@@ -598,9 +697,17 @@ class _CreateTaskSheetState extends State<CreateTaskSheet> {
         });
       },
       onSelectProject: (proj) {
+        // Root cause: unconditionally writing `_projectController.text = proj ?? ''`
+        // reset TextSelection/IME composing state; only sync when text actually changed.
+        final next = proj ?? '';
         setState(() {
           _selectedProject = proj;
-          _projectController.text = proj ?? '';
+          if (_projectController.text != next) {
+            _projectController.value = TextEditingValue(
+              text: next,
+              selection: TextSelection.collapsed(offset: next.length),
+            );
+          }
         });
       },
       onClear: () {
@@ -617,6 +724,7 @@ class _CreateTaskSheetState extends State<CreateTaskSheet> {
       selectedTags: _selectedTags,
       existingTags: _existingTags,
       isOpen: _showTagDropdown,
+      usePickerSheet: !widget.isDesktop,
       onOpenChanged: (open) {
         setState(() {
           _showTagDropdown = open;
@@ -636,6 +744,7 @@ class _CreateTaskSheetState extends State<CreateTaskSheet> {
         });
       },
       onAddCurrentTag: _addCurrentTag,
+      onAddTag: _addTagByName,
     );
   }
 

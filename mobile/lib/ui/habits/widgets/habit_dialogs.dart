@@ -26,8 +26,8 @@ void showConfirmDeleteHabitDialog(
       ),
       content: Text(
         isArabic
-            ? 'سيؤدي هذا إلى حذف هذه العادة وجميع سجلات تتابعها نهائياً.'
-            : 'This will permanently delete this habit and all its streak logs.',
+            ? 'سيؤدي هذا إلى حذف هذه العادة وجميع سجلات استمراريتها نهائياً.'
+            : 'This will permanently delete this habit and all its consistency logs.',
         style: const TextStyle(color: AxisColors.textMuted),
       ),
       actions: [

@@ -86,48 +86,6 @@ class PriorityButton extends StatelessWidget {
   }
 }
 
-/// Quick date shortcut pill (Today, Tomorrow, In 3 Days)
-class QuickDateChip extends StatelessWidget {
-  const QuickDateChip({
-    super.key,
-    required this.label,
-    required this.isSelected,
-    required this.onTap,
-  });
-
-  final String label;
-  final bool isSelected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(20),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-        decoration: BoxDecoration(
-          color: isSelected
-              ? AxisColors.secondary.withValues(alpha: 0.2)
-              : AxisColors.surfaceLow,
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(
-            color: isSelected ? AxisColors.secondary : AxisColors.borderSubtle,
-          ),
-        ),
-        child: Text(
-          label,
-          style: TextStyle(
-            color: isSelected ? AxisColors.secondarySoft : AxisColors.textDim,
-            fontSize: 11,
-            fontWeight: isSelected ? FontWeight.w600 : FontWeight.normal,
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 /// Generic dropdown item option with support for icons, color dots, and action styles
 class DropdownOption extends StatelessWidget {
   const DropdownOption({
@@ -154,6 +112,7 @@ class DropdownOption extends StatelessWidget {
     return InkWell(
       onTap: onTap,
       child: Container(
+        constraints: const BoxConstraints(minHeight: 44),
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
         decoration: BoxDecoration(
           color: isSelected

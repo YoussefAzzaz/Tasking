@@ -187,25 +187,14 @@ class _TaskDetailSheetState extends State<TaskDetailSheet> {
                                   ],
                                 ),
                               ),
-                              Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  if (!isDone)
-                                    IconButton(
-                                      icon: const Icon(Icons.share_outlined, size: 20, color: AxisColors.primarySoft),
-                                      tooltip: context.isArabic ? 'مشاركة مع صاحب' : 'Share with Companion',
-                                      onPressed: () => ShareTaskSheet.show(context, _task),
-                                    ),
-                                  IconButton(
-                                    icon: const Icon(Icons.edit_outlined, size: 20, color: AxisColors.secondary),
-                                    tooltip: context.isArabic ? 'تعديل المهمة' : 'Edit Task',
-                                    onPressed: _openEditTask,
-                                  ),
-                                  IconButton(
-                                    icon: const Icon(Icons.close_rounded, size: 22, color: AxisColors.textMuted),
-                                    onPressed: () => Navigator.pop(context),
-                                  ),
-                                ],
+                              IconButton(
+                                tooltip: context.isArabic ? 'إغلاق' : 'Close',
+                                icon: const Icon(
+                                  Icons.close_rounded,
+                                  size: 22,
+                                  color: AxisColors.textMuted,
+                                ),
+                                onPressed: () => Navigator.pop(context),
                               ),
                             ],
                           ),
@@ -272,14 +261,16 @@ class _TaskDetailSheetState extends State<TaskDetailSheet> {
                                   const Icon(Icons.add_circle_outline_rounded,
                                       size: 16, color: AxisColors.textDim),
                                   const SizedBox(width: 8),
-                                  Text(
-                                    context.isArabic
-                                        ? 'لم تتم إضافة وصف. انقر لإضافة التفاصيل...'
-                                        : 'No description added. Tap to add details...',
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .bodySmall
-                                        ?.copyWith(color: AxisColors.textDim, fontStyle: FontStyle.italic),
+                                  Expanded(
+                                    child: Text(
+                                      context.isArabic
+                                          ? 'لم تتم إضافة وصف. انقر لإضافة التفاصيل...'
+                                          : 'No description added. Tap to add details...',
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .bodySmall
+                                          ?.copyWith(color: AxisColors.textDim, fontStyle: FontStyle.italic),
+                                    ),
                                   ),
                                 ],
                               ),
@@ -412,6 +403,34 @@ class _TaskDetailSheetState extends State<TaskDetailSheet> {
                     ),
                   ],
                 ),
+                if (!isDone) ...[
+                  const SizedBox(height: 10),
+                  SizedBox(
+                    width: double.infinity,
+                    child: OutlinedButton.icon(
+                      key: const ValueKey('task_detail_share_button'),
+                      onPressed: () => ShareTaskSheet.show(context, _task),
+                      icon: const Icon(Icons.share_outlined, size: 17),
+                      label: Text(
+                        context.isArabic
+                            ? 'مشاركة مع صاحب'
+                            : 'Share with Companion',
+                        style: const TextStyle(fontWeight: FontWeight.w600),
+                      ),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: AxisColors.primarySoft,
+                        side: BorderSide(
+                          color: AxisColors.primary.withValues(alpha: 0.45),
+                          width: 1.1,
+                        ),
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
                 const SizedBox(height: 10),
 
                 // Delete button

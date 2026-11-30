@@ -88,7 +88,9 @@ class PrayerHabitsStatsRow extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            isArabic ? 'تتابع العادات' : 'HABIT STREAK',
+                            isArabic ? 'الاستمرارية في العادات' : 'HABIT CONSISTENCY',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                             style: AxisFonts.spaceGrotesk(
                               fontSize: 10,
                               fontWeight: FontWeight.w700,

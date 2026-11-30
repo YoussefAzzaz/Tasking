@@ -288,7 +288,7 @@ class _DesktopPrayerBoardState extends State<DesktopPrayerBoard> {
                         const Icon(Icons.local_fire_department_rounded, size: 12, color: AxisColors.warning),
                         const SizedBox(width: 2),
                         Text(
-                          '${status.streakDays}${isArabic ? " يوم متتالي" : "d streak"} · ${status.completedCount}/5 ${isArabic ? "صلوات" : "prayers"}',
+                          '${status.streakDays}${isArabic ? " يوم استمرارية" : "d consistency"} · ${status.completedCount}/5 ${isArabic ? "صلوات" : "prayers"}',
                           style: AxisFonts.spaceGrotesk(fontSize: 10, fontWeight: FontWeight.w600, color: AxisColors.textDim),
                         ),
                       ],

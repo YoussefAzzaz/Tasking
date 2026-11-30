@@ -4,15 +4,14 @@ import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:axis/core/router.dart';
 import 'package:axis/core/theme.dart';
+import 'package:axis/core/typography.dart';
 import 'package:axis/data/adhan_alarm_service.dart';
 import 'package:axis/data/prayer_time_service.dart';
 import 'package:axis/ui/habits/widgets/fajr_alarm_dialog.dart';
+import 'package:axis/ui/prayers/adhan_alarm_presentation.dart';
 
-/// Full-screen Adhan alarm overlay that fills the entire screen
-/// when a prayer time arrives — even over the lock screen.
-///
-/// Plays the selected Adhan sound via the alarm audio channel,
-/// shows the prayer name and time, and stays open until dismissed.
+/// Unified full-screen Adhan alarm overlay shared identically across all 5 prayers
+/// (Fajr, Dhuhr, Asr, Maghrib, Isha), guaranteed to mount at most one active route.
 class AdhanFullScreenAlarm extends StatefulWidget {
   final String prayerName;
   final String prayerNameAr;
@@ -27,7 +26,20 @@ class AdhanFullScreenAlarm extends StatefulWidget {
     this.prayerId,
   });
 
-  /// Shows the full-screen adhan alarm as a route overlay on top of everything.
+  static bool _routeActive = false;
+
+  static AdhanPrayerPresentation resolvePrayerPresentation({
+    required String prayerName,
+    required String prayerNameAr,
+    String? prayerId,
+  }) =>
+      AdhanPrayerPresentation.resolve(
+        prayerName: prayerName,
+        prayerNameAr: prayerNameAr,
+        prayerId: prayerId,
+      );
+
+  /// Shows the full-screen Adhan alarm as a single root-level route overlay.
   static void show(
     BuildContext context, {
     required String prayerName,
@@ -35,19 +47,31 @@ class AdhanFullScreenAlarm extends StatefulWidget {
     required String prayerTime,
     String? prayerId,
   }) {
-    // Prevent duplicate overlays
-    if (AdhanAlarmService().isFullScreenAlarmShowing) return;
+    // Root cause: AppShell/SplashScreen and concurrent native/notification triggers
+    // could push two stacked AdhanFullScreenAlarm routes (notably at Isha).
+    // Guard with both _routeActive and service flag, and consume pending metadata immediately.
+    if (_routeActive || AdhanAlarmService().isFullScreenAlarmShowing) return;
+    _routeActive = true;
     AdhanAlarmService().isFullScreenAlarmShowing = true;
+    AdhanAlarmService().consumeActiveAdhanInfo();
+
+    final normalized = resolvePrayerPresentation(
+      prayerName: prayerName,
+      prayerNameAr: prayerNameAr,
+      prayerId: prayerId,
+    );
 
     final targetCtx = rootNavigatorKey.currentContext ?? context;
-    Navigator.of(targetCtx, rootNavigator: true).push(
+    Navigator.of(targetCtx, rootNavigator: true)
+        .push(
       PageRouteBuilder(
+        settings: const RouteSettings(name: '/adhan_alarm'),
         opaque: true,
         barrierDismissible: false,
         pageBuilder: (context, animation, secondaryAnimation) {
           return AdhanFullScreenAlarm(
-            prayerName: prayerName,
-            prayerNameAr: prayerNameAr,
+            prayerName: normalized.nameEn,
+            prayerNameAr: normalized.nameAr,
             prayerTime: prayerTime,
             prayerId: prayerId,
           );
@@ -55,36 +79,37 @@ class AdhanFullScreenAlarm extends StatefulWidget {
         transitionsBuilder: (context, animation, secondaryAnimation, child) {
           return FadeTransition(opacity: animation, child: child);
         },
-        transitionDuration: const Duration(milliseconds: 400),
+        transitionDuration: const Duration(milliseconds: 300),
       ),
-    ).then((_) {
+    )
+        .then((_) {
+      _routeActive = false;
       AdhanAlarmService().isFullScreenAlarmShowing = false;
     });
   }
 
-  /// Closes any currently displaying full-screen Adhan overlay
+  /// Closes any currently displaying full-screen Adhan overlay cleanly.
   static void dismissCurrent([BuildContext? context]) {
+    _routeActive = false;
     AdhanAlarmService().stopAlarmSound();
-    AdhanAlarmService().isFullScreenAlarmShowing = false;
     final ctx = context ?? rootNavigatorKey.currentContext;
-    if (ctx != null) {
-      try {
-        final rootNav = Navigator.of(ctx, rootNavigator: true);
-        if (rootNav.canPop()) {
-          rootNav.pop();
-          return;
-        }
-      } catch (_) {}
-      try {
-        if (Navigator.of(ctx).canPop()) {
-          Navigator.of(ctx).pop();
-          return;
-        }
-      } catch (_) {}
-      try {
-        ctx.go('/today');
-      } catch (_) {}
-    }
+    if (ctx == null) return;
+    try {
+      final rootNav = Navigator.of(ctx, rootNavigator: true);
+      if (rootNav.canPop()) {
+        rootNav.pop();
+        return;
+      }
+    } catch (_) {}
+    try {
+      if (Navigator.of(ctx).canPop()) {
+        Navigator.of(ctx).pop();
+        return;
+      }
+    } catch (_) {}
+    try {
+      ctx.go('/today');
+    } catch (_) {}
   }
 
   @override
@@ -94,23 +119,7 @@ class AdhanFullScreenAlarm extends StatefulWidget {
 class _AdhanFullScreenAlarmState extends State<AdhanFullScreenAlarm>
     with TickerProviderStateMixin {
   late final AnimationController _pulseController;
-  late final AnimationController _waveController;
-
-  static const _prayerIcons = <String, IconData>{
-    'Fajr': Icons.wb_twilight_rounded,
-    'Dhuhr': Icons.wb_sunny_rounded,
-    'Asr': Icons.sunny_snowing,
-    'Maghrib': Icons.nights_stay_rounded,
-    'Isha': Icons.dark_mode_rounded,
-  };
-
-  static const _prayerColors = <String, Color>{
-    'Fajr': AxisColors.secondary,
-    'Dhuhr': AxisColors.warningBright,
-    'Asr': Color(0xFFF97316),
-    'Maghrib': Color(0xFFEF4444),
-    'Isha': Color(0xFF8B5CF6),
-  };
+  bool _isDismissing = false;
 
   @override
   void initState() {
@@ -120,56 +129,52 @@ class _AdhanFullScreenAlarmState extends State<AdhanFullScreenAlarm>
       duration: const Duration(milliseconds: 1200),
     )..repeat(reverse: true);
 
-    _waveController = AnimationController(
-      vsync: this,
-      duration: const Duration(seconds: 3),
-    )..repeat();
-
-    // Start adhan sound immediately via alarm channel
     AdhanAlarmService().startAlarmSound();
-
-    // Make system UI transparent for truly immersive experience
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
   }
 
   @override
   void dispose() {
+    AdhanFullScreenAlarm._routeActive = false;
     AdhanAlarmService().isFullScreenAlarmShowing = false;
     _pulseController.dispose();
-    _waveController.dispose();
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
     super.dispose();
   }
 
-  Future<void> _dismiss() async {
+  bool get _isFajr =>
+      AdhanAlarmService.canonicalPrayerCode(widget.prayerId ?? widget.prayerName) ==
+      'fajr';
+
+  Future<void> _dismiss({bool scheduleFajrAwakeCheck = false}) async {
+    if (_isDismissing) return;
+    _isDismissing = true;
     HapticFeedback.lightImpact();
-    AdhanAlarmService().isFullScreenAlarmShowing = false;
+
+    AdhanFullScreenAlarm._routeActive = false;
     unawaited(AdhanAlarmService().dismissAdhan(
       prayerName: widget.prayerName,
       prayerId: widget.prayerId,
+      scheduleFajrAwakeCheck: scheduleFajrAwakeCheck,
     ));
 
-    if (mounted) {
-      try {
-        final rootNav = Navigator.of(context, rootNavigator: true);
-        if (rootNav.canPop()) {
-          rootNav.pop();
-          return;
-        }
-      } catch (_) {}
-
-      try {
-        if (Navigator.of(context).canPop()) {
-          Navigator.of(context).pop();
-          return;
-        }
-      } catch (_) {}
-
-      try {
-        context.go('/today');
+    if (!mounted) return;
+    try {
+      final rootNav = Navigator.of(context, rootNavigator: true);
+      if (rootNav.canPop()) {
+        rootNav.pop();
         return;
-      } catch (_) {}
-
+      }
+    } catch (_) {}
+    try {
+      if (Navigator.of(context).canPop()) {
+        Navigator.of(context).pop();
+        return;
+      }
+    } catch (_) {}
+    try {
+      context.go('/today');
+    } catch (_) {
       try {
         rootNavigatorKey.currentContext?.go('/today');
       } catch (_) {}
@@ -178,73 +183,38 @@ class _AdhanFullScreenAlarmState extends State<AdhanFullScreenAlarm>
 
   Future<void> _dismissAndMarkDone() async {
     HapticFeedback.mediumImpact();
-    if (widget.prayerId != null) {
-      await PrayerTimeService().togglePrayer(widget.prayerId!, true);
+    final targetId = widget.prayerId ??
+        AdhanAlarmService.canonicalPrayerCode(widget.prayerName);
+    if (targetId != null && targetId.isNotEmpty) {
+      await PrayerTimeService().togglePrayer(targetId, true);
     }
-    await _dismiss();
+    await _dismiss(scheduleFajrAwakeCheck: false);
   }
 
-  bool get _isFajr => widget.prayerName.trim().toLowerCase().contains('fajr');
-
-  void _openFajrWakeUpChallenge() {
+  void _openFajrWakeUpChallenge({required bool markDoneOnComplete}) {
     showDialog<void>(
       context: context,
       barrierDismissible: false,
-      builder: (ctx) => FajrAlarmDialog(
+      builder: (_) => FajrAlarmDialog(
+        showFollowupNotice: !markDoneOnComplete,
         onAlarmDismissed: () {
-          _dismiss();
+          if (markDoneOnComplete) {
+            unawaited(_dismissAndMarkDone());
+          } else {
+            unawaited(_dismiss(scheduleFajrAwakeCheck: true));
+          }
         },
       ),
     );
   }
 
   Future<void> _handleMarkDone() async {
+    // Root cause: Fajr previously allowed bypassing the arithmetic challenge via
+    // a 1-tap confirmation dialog under Mark as Prayed. Require completing the
+    // full wake-up challenge before dismissing Fajr in all paths.
     if (_isFajr) {
-      final isArabic = Localizations.localeOf(context).languageCode == 'ar';
-      final confirmed = await showDialog<bool>(
-        context: context,
-        barrierDismissible: false,
-        builder: (ctx) => AlertDialog(
-          backgroundColor: const Color(0xFF0F172A),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-            side: const BorderSide(color: AxisColors.borderSubtle),
-          ),
-          title: Row(
-            children: [
-              const Icon(Icons.wb_twilight_rounded, color: AxisColors.secondary, size: 22),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  isArabic ? 'تأكيد صلاة الفجر' : 'Confirm Fajr Prayer',
-                  style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold),
-                ),
-              ),
-            ],
-          ),
-          content: Text(
-            isArabic
-                ? 'هل استيقظت تماماً وأديت صلاة الفجر؟'
-                : 'Confirm that you are fully awake and have completed the Fajr prayer.',
-            style: const TextStyle(color: AxisColors.textMuted, fontSize: 13),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(ctx).pop(false),
-              child: Text(isArabic ? 'إلغاء' : 'Cancel', style: const TextStyle(color: AxisColors.textDim)),
-            ),
-            ElevatedButton(
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AxisColors.success,
-                foregroundColor: Colors.black,
-              ),
-              onPressed: () => Navigator.of(ctx).pop(true),
-              child: Text(isArabic ? 'نعم، استيقظت وأديتها' : 'Yes, Awake & Prayed'),
-            ),
-          ],
-        ),
-      );
-      if (confirmed != true) return;
+      _openFajrWakeUpChallenge(markDoneOnComplete: true);
+      return;
     }
     await _dismissAndMarkDone();
   }
@@ -252,161 +222,115 @@ class _AdhanFullScreenAlarmState extends State<AdhanFullScreenAlarm>
   @override
   Widget build(BuildContext context) {
     final isArabic = Localizations.localeOf(context).languageCode == 'ar';
-    final prayerColor =
-        _prayerColors[widget.prayerName] ?? AxisColors.secondary;
-    final prayerIcon =
-        _prayerIcons[widget.prayerName] ?? Icons.mosque_rounded;
-    final displayName = isArabic ? widget.prayerNameAr : widget.prayerName;
+    final meta = AdhanFullScreenAlarm.resolvePrayerPresentation(
+      prayerName: widget.prayerName,
+      prayerNameAr: widget.prayerNameAr,
+      prayerId: widget.prayerId,
+    );
+    final displayName = isArabic ? meta.nameAr : meta.nameEn;
 
     return PopScope(
       canPop: !_isFajr,
-      onPopInvokedWithResult: (didPop, result) {
+      onPopInvokedWithResult: (didPop, _) {
         if (didPop && !_isFajr) {
-          AdhanAlarmService().dismissAdhan(
-            prayerName: widget.prayerName,
+          AdhanFullScreenAlarm._routeActive = false;
+          unawaited(AdhanAlarmService().dismissAdhan(
+            prayerName: meta.nameEn,
             prayerId: widget.prayerId,
-          );
-          AdhanAlarmService().isFullScreenAlarmShowing = false;
+          ));
         }
       },
       child: Scaffold(
-        backgroundColor: const Color(0xFF020810),
+        backgroundColor: AxisColors.surfaceLowest,
         body: Stack(
           children: [
-            // Animated radial gradient background
             AnimatedBuilder(
               animation: _pulseController,
               builder: (context, _) {
-                final opacity = 0.15 + (_pulseController.value * 0.1);
+                final opacity = 0.14 + (_pulseController.value * 0.1);
                 return Container(
                   decoration: BoxDecoration(
                     gradient: RadialGradient(
                       center: Alignment.center,
                       radius: 1.2,
                       colors: [
-                        prayerColor.withValues(alpha: opacity),
-                        const Color(0xFF020810),
+                        meta.accent.withValues(alpha: opacity),
+                        AxisColors.surfaceLowest,
                       ],
                     ),
                   ),
                 );
               },
             ),
-
-            // Main content
             SafeArea(
               child: Center(
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 32),
+                  padding: const EdgeInsets.symmetric(horizontal: 28),
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       const Spacer(flex: 2),
-
-                      // Mosque icon with pulse animation
-                      AnimatedBuilder(
+                      AdhanPrayerEmblem(
                         animation: _pulseController,
-                        builder: (context, _) {
-                          final scale =
-                              1.0 + (_pulseController.value * 0.08);
-                          return Transform.scale(
-                            scale: scale,
-                            child: Container(
-                              width: 100,
-                              height: 100,
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                color: prayerColor.withValues(alpha: 0.15),
-                                border: Border.all(
-                                  color: prayerColor.withValues(alpha: 0.5),
-                                  width: 2,
-                                ),
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: prayerColor.withValues(alpha: 0.3),
-                                    blurRadius: 30,
-                                    spreadRadius: 5,
-                                  ),
-                                ],
-                              ),
-                              child: Icon(
-                                prayerIcon,
-                                size: 44,
-                                color: prayerColor,
-                              ),
-                            ),
-                          );
-                        },
+                        icon: meta.icon,
+                        accent: meta.accent,
                       ),
-                      const SizedBox(height: 32),
-
-                      // "Adhan" label
+                      const SizedBox(height: 28),
                       Text(
                         isArabic ? 'حان وقت الصلاة' : 'PRAYER TIME',
-                        style: TextStyle(
-                          fontSize: 14,
+                        style: AxisFonts.spaceGrotesk(
+                          fontSize: 13,
                           fontWeight: FontWeight.w700,
-                          letterSpacing: isArabic ? 0 : 3,
-                          color: prayerColor.withValues(alpha: 0.8),
+                          letterSpacing: isArabic ? 0 : 2.8,
+                          color: meta.accent.withValues(alpha: 0.85),
                         ),
                       ),
                       const SizedBox(height: 8),
-
-                      // Prayer name
                       Text(
                         displayName,
-                        style: TextStyle(
+                        style: AxisFonts.spaceGrotesk(
                           fontSize: 42,
                           fontWeight: FontWeight.bold,
-                          color: Colors.white,
-                          letterSpacing: isArabic ? 0 : 2,
-                          shadows: [
-                            Shadow(
-                              color: prayerColor.withValues(alpha: 0.5),
-                              blurRadius: 20,
-                            ),
-                          ],
+                          color: AxisColors.textHigh,
+                          letterSpacing: isArabic ? 0 : 1.5,
                         ),
                       ),
                       const SizedBox(height: 12),
-
-                      // Prayer time
                       Container(
                         padding: const EdgeInsets.symmetric(
-                          horizontal: 20,
+                          horizontal: 22,
                           vertical: 8,
                         ),
                         decoration: BoxDecoration(
-                          color: prayerColor.withValues(alpha: 0.12),
-                          borderRadius: BorderRadius.circular(30),
+                          color: meta.accent.withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(24),
                           border: Border.all(
-                            color: prayerColor.withValues(alpha: 0.3),
+                            color: meta.accent.withValues(alpha: 0.35),
+                            width: 1.5,
                           ),
                         ),
                         child: Text(
                           widget.prayerTime,
-                          style: TextStyle(
-                            fontSize: 28,
-                            fontWeight: FontWeight.w600,
-                            color: prayerColor,
-                            letterSpacing: 2,
+                          textDirection: TextDirection.ltr,
+                          style: AxisFonts.jetBrainsMono(
+                            fontSize: 26,
+                            fontWeight: FontWeight.w700,
+                            color: meta.accent,
                           ),
                         ),
                       ),
                       const SizedBox(height: 20),
-
-                      // Hadith / Islamic reminder
                       Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
                         child: Text(
                           isArabic
                               ? 'حَافِظُوا عَلَى الصَّلَوَاتِ وَالصَّلَاةِ الْوُسْطَىٰ'
                               : 'Guard strictly your prayers,\nespecially the middle prayer.',
                           textAlign: TextAlign.center,
-                          style: TextStyle(
+                          style: AxisFonts.getFont(
+                            'Geist',
                             fontSize: 13,
-                            fontStyle: FontStyle.italic,
-                            color: Colors.white.withValues(alpha: 0.5),
+                            color: AxisColors.textMuted,
                             height: 1.5,
                           ),
                         ),
@@ -414,94 +338,40 @@ class _AdhanFullScreenAlarmState extends State<AdhanFullScreenAlarm>
                       const SizedBox(height: 6),
                       Text(
                         isArabic ? '— سورة البقرة ٢٣٨' : '— Al-Baqarah 2:238',
-                        style: TextStyle(
-                          fontSize: 10,
-                          color: prayerColor.withValues(alpha: 0.5),
+                        style: AxisFonts.getFont(
+                          'Geist',
+                          fontSize: 11,
+                          color: meta.accent.withValues(alpha: 0.6),
                         ),
                       ),
-
                       const Spacer(flex: 3),
-
-                      // Dismiss / Wake-Up button
-                      if (_isFajr)
-                        SizedBox(
-                          width: double.infinity,
-                          height: 56,
-                          child: ElevatedButton.icon(
-                            onPressed: _openFajrWakeUpChallenge,
-                            icon: const Icon(Icons.psychology_rounded, size: 24, color: Colors.amber),
-                            label: Text(
-                              isArabic ? 'تحدي الاستيقاظ لإيقاف المنبه' : 'Wake Up Challenge to Stop Alarm',
-                              style: const TextStyle(
-                                fontSize: 15,
-                                fontWeight: FontWeight.bold,
-                                letterSpacing: 0.5,
-                              ),
-                            ),
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: const Color(0xFFEF4444).withValues(alpha: 0.28),
-                              foregroundColor: Colors.white,
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(16),
-                                side: const BorderSide(
-                                  color: Color(0xFFEF4444),
-                                  width: 1.5,
-                                ),
-                              ),
-                              elevation: 0,
-                            ),
-                          ),
-                        )
-                      else
-                        SizedBox(
-                          width: double.infinity,
-                          height: 56,
-                          child: ElevatedButton.icon(
-                            onPressed: _dismiss,
-                            icon: const Icon(Icons.close_rounded, size: 22),
-                            label: Text(
-                              isArabic ? 'إغلاق الأذان' : 'Dismiss Adhan',
-                              style: const TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.bold,
-                                letterSpacing: 0.5,
-                              ),
-                            ),
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: prayerColor.withValues(alpha: 0.2),
-                              foregroundColor: Colors.white,
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(16),
-                                side: BorderSide(
-                                  color: prayerColor.withValues(alpha: 0.5),
-                                ),
-                              ),
-                              elevation: 0,
-                            ),
-                          ),
-                        ),
+                      AdhanPrimaryActionButton(
+                        isFajr: _isFajr,
+                        isArabic: isArabic,
+                        accent: meta.accent,
+                        onFajrChallenge: () =>
+                            _openFajrWakeUpChallenge(markDoneOnComplete: false),
+                        onDismiss: () => _dismiss(),
+                      ),
                       const SizedBox(height: 12),
-
-                      // Mark as done + dismiss
                       TextButton.icon(
                         onPressed: _handleMarkDone,
                         icon: Icon(
                           Icons.check_circle_rounded,
                           size: 18,
-                          color: AxisColors.success.withValues(alpha: 0.8),
+                          color: AxisColors.success.withValues(alpha: 0.9),
                         ),
                         label: Text(
-                          isArabic
-                              ? 'تم — تمت الصلاة ✓'
-                              : 'Mark as Prayed ✓',
-                          style: TextStyle(
-                            fontSize: 13,
-                            color: AxisColors.success.withValues(alpha: 0.8),
+                          isArabic ? 'تم — تمت الصلاة' : 'Mark as Prayed',
+                          style: AxisFonts.getFont(
+                            'Geist',
+                            fontSize: 14,
+                            color: AxisColors.success.withValues(alpha: 0.9),
                             fontWeight: FontWeight.w600,
                           ),
                         ),
                       ),
-                      const SizedBox(height: 24),
+                      const Spacer(),
                     ],
                   ),
                 ),

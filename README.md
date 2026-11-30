@@ -1,379 +1,325 @@
-# AXIS — Personal Operating System for Discipline & Focus
+# AXIS — Offline-First Productivity, Discipline & Prayer Cockpit
 
 <p align="center">
   <img src="Logo.png" alt="AXIS Logo" width="140" />
 </p>
 
 <p align="center">
-  <strong>Unified Offline-First Productivity Suite, Habit Matrix & Mission Control for Mobile & Desktop</strong>
+  <strong>Local-First Cross-Platform Productivity Suite, Islamic Prayer & Habit Telemetry, Focus Cockpit, and Mutual Accountability for Android, Linux & Windows</strong>
 </p>
 
 <p align="center">
+  <img src="https://img.shields.io/badge/Version-1.3.4-6366F1?style=for-the-badge" alt="Version 1.3.4">
   <img src="https://img.shields.io/badge/Flutter-3.x-02569B?style=for-the-badge&logo=flutter" alt="Flutter">
-  <img src="https://img.shields.io/badge/Dart-3.x-0175C2?style=for-the-badge&logo=dart" alt="Dart">
+  <img src="https://img.shields.io/badge/Dart-3.13+-0175C2?style=for-the-badge&logo=dart" alt="Dart">
   <img src="https://img.shields.io/badge/PowerSync-Offline--First-059669?style=for-the-badge" alt="PowerSync">
   <img src="https://img.shields.io/badge/Supabase-PostgreSQL-3ECF8E?style=for-the-badge&logo=supabase" alt="Supabase">
-  <img src="https://img.shields.io/badge/Platforms-Android%20%7C%20iOS%20%7C%20Windows%20%7C%20macOS%20%7C%20Linux-7C3AED?style=for-the-badge" alt="Platforms">
-  <img src="https://img.shields.io/badge/Tests-380%20Passed-10B981?style=for-the-badge" alt="Tests">
+  <img src="https://img.shields.io/badge/Targets-Android%20%7C%20Linux%20%7C%20Windows-0EA5E9?style=for-the-badge" alt="Targets">
+  <img src="https://img.shields.io/badge/Test%20Suites-93%20Files-10B981?style=for-the-badge" alt="93 Test Files">
 </p>
 
 ---
 
-## 📑 Table of Contents
-1. [Overview & Philosophy](#-overview--philosophy)
-2. [How Axis Works](#-how-axis-works)
-3. [Full Architecture](#-full-architecture)
-4. [Full Feature Spectrum](#-full-feature-spectrum)
-5. [Installation & Setup](#-installation--setup)
+## Table of Contents
+
+1. [Overview & Philosophy](#overview--philosophy)
+2. [How AXIS Works](#how-axis-works)
+3. [Architecture](#architecture)
+4. [Feature Spectrum](#feature-spectrum)
+5. [Security, Privacy & Release Integrity](#security-privacy--release-integrity)
+6. [Installation & Setup](#installation--setup)
    - [Prerequisites](#prerequisites)
    - [Environment Configuration](#environment-configuration)
-   - [Mobile Installation (Android / iOS)](#mobile-installation-android--ios)
-   - [Desktop Installation (Windows / macOS / Linux)](#desktop-installation-windows--macos--linux)
-   - [Windows MSIX Packaging](#windows-msix-packaging)
-6. [Testing & Quality Assurance](#-testing--quality-assurance)
-7. [Directory Structure](#-directory-structure)
-8. [License](#-license)
+   - [Running in Development](#running-in-development)
+   - [Building Release Packages](#building-release-packages)
+   - [Automated CI & GitHub Releases](#automated-ci--github-releases)
+7. [Testing & Quality Assurance](#testing--quality-assurance)
+8. [Directory Structure](#directory-structure)
 
 ---
 
-## ⚡ Overview & Philosophy
+## Overview & Philosophy
 
-**Axis** is an offline-first personal productivity and discipline operating system. Engineered to bridge the gap between high-speed mobile task capture and wide-canvas desktop command stations, Axis provides a unified platform for task execution, habit building, prayer telemetry, deep work focus, and markdown journaling.
+**AXIS** is a local-first personal productivity cockpit and Islamic prayer, habit, note, and focus accountability application. Built with a single adaptive Flutter codebase plus native Android Kotlin bridges, AXIS bridges high-speed mobile capture and full-screen prayer alarms with a high-density desktop command center.
 
-### The Core Cadence
-Axis structures every day around a five-phase disciplined operating rhythm:
+### The Core Daily Cadence
 
-```
+AXIS structures each day around five disciplined phases:
+
+```text
 [ CAPTURE ] ──> [ PLAN ] ──> [ FOCUS ] ──> [ REVIEW ] ──> [ REFLECT ]
- Natural Lang    Priority     Pomodoro      Checklist       Markdown
- Quick-Add       Matrix       Soundscapes   & XP Award      Journaling
+ Quick-Add       Priority     Pomodoro &    Streaks,       Markdown
+ & Omnibar       Calendar     Soundscapes   Prayers & XP   Journaling
 ```
 
-* **Capture:** Zero-friction input via natural language parser or desktop Omnibar (`Ctrl + K`).
-* **Plan:** Priority matrix (P1 High, P2 Medium, P3 Normal), project clustering, and auto-scheduling.
-* **Focus:** Fullscreen Zen timer with ambient noise soundscapes and attached task contexts.
-* **Review:** Real-time checklist verification, streak calculations, and deterministic XP awards.
-* **Reflect:** Daily journal debriefs, mood and energy telemetry, and long-term milestone tracking.
+- **Capture:** Zero-friction task entry via natural language quick-add or the desktop Omnibar (`Ctrl + K`).
+- **Plan:** 3-tier priority matrix (`P1` High, `P2` Medium, `P3` Normal), projects, tags, time-blocking calendar, and auto-scheduling around prayer and busy blocks.
+- **Focus:** Configurable Pomodoro timer with task attachment, procedural offline ambient soundscapes, and distraction-free Zen mode.
+- **Review:** Daily prayer obligations, habit continuity streaks, companion accountability check-ins, and deterministic XP / mastery badge progression.
+- **Reflect:** Obsidian-style markdown notes and daily journal debriefs with mood and energy telemetry.
 
 ---
 
-## 🔄 How Axis Works
+## How AXIS Works
 
-### 1. Offline-First Data Replication
-Axis operates with a local SQLite database at its heart:
-- **Instant Writes:** Every user action (creating a task, toggling a prayer, logging a focus session) writes directly to local SQLite on the device with **zero latency** (<1 ms).
-- **Background Streaming Sync:** The [PowerSync](https://www.powersync.com/) client syncs changes over a persistent WebSocket connection to [Supabase (PostgreSQL)](https://supabase.com/).
-- **Conflict Resolution:** Deterministic row IDs (SHA-256) and UTC timestamp reconciliation ensure safe bi-directional synchronization without data loss.
-- **Offline Resilience:** The app operates with 100% functionality without internet. Queued changes stream to the cloud automatically upon reconnection.
+### 1. Local-First SQLite Replication (PowerSync + Supabase)
+- **Zero-Latency Local Writes:** Every mutation (tasks, habits, prayers, notes, focus sessions, shares) writes immediately to local SQLite via [PowerSync](https://www.powersync.com/) for instant optimistic UI updates.
+- **Bi-Directional Cloud Sync:** Changes stream asynchronously to [Supabase PostgreSQL](https://supabase.com/) over a persistent sync connection, reconciling cleanly after offline periods.
+- **Local vs. UTC Date Separation:** User-facing calendar days, habit streaks, and daily prayer resets use explicit local `YYYY-MM-DD` keys, while replication and audit timestamps (`created_at`, `updated_at`, `deleted_at`, `completed_at`) use ISO-8601 UTC.
 
-### 2. High-Performance Pagination (`LIMIT` & `OFFSET`)
-Repositories implement lazy, paged queries (`watchTasks`, `watchNotes`, `getTasks`, `getNotes`) supporting massive user datasets (benchmarked up to **1,000,000 tasks** and **1,000,000 notes**) without consuming mobile heap memory or causing Out-Of-Memory (OOM) crashes.
+### 2. High-Performance Pagination
+Repositories (`TaskRepository`, `NoteRepository`, and related stores) use indexed SQLite tables with `LIMIT` & `OFFSET` pagination, validated by stress benchmarks up to **1,000,000 tasks and notes** to prevent mobile memory exhaustion.
 
-### 3. Adaptive Responsive UI
-Axis uses a single unified Flutter codebase with reactive viewport breakpoints:
-- **Compact Viewport (< 900px):** Mobile layout featuring one-thumb navigation, bottom tab bar, swipe gestures, and native floating action sheets.
-- **Expanded Viewport (≥ 900px):** Desktop Command Center featuring a collapsible navigation rail, high-density kanban columns, 3-column note vault, and floating dialogs.
+### 3. Adaptive Mobile & Desktop UX
+A single responsive Flutter shell adapts across viewports:
+- **Compact (< 900px):** One-thumb bottom navigation bar, modal bottom sheets, swipe interactions, Qibla compass, full-screen Adhan alarm, and Android home screen widgets.
+- **Expanded (>= 900px):** Desktop Command Center with collapsible sidebar rail, `Ctrl + K` Omnibar, multi-pane Projects/Tasks kanban & inspector, 3-pane Markdown Journal Vault, zoomable Day/Week Calendar, and keyboard shortcuts.
+
+### 4. Dual Theme & Offline Typography
+- **Obsidian Dark** (`#051424` canvas, `#122131` surface, `#6366F1` indigo, `#0EA5E9` cyan, `#4EDEA3` emerald) and **Light** (`#F1F5F9` canvas, `#FFFFFF` surface) themes.
+- Bundled offline `.ttf` fonts (`SpaceGrotesk`, `Geist`, `JetBrainsMono`, `SpaceMono`, `FiraCode`) — zero runtime font network fetching.
 
 ---
 
-## 🏗️ Full Architecture
+## Architecture
 
-```
-┌────────────────────────────────────────────────────────────────────────┐
-│                        PRESENTATION LAYER (UI)                         │
-│  ┌──────────────────────────────┐    ┌──────────────────────────────┐  │
-│  │     Mobile Layout (<900px)   │    │   Desktop Command Center     │  │
-│  │ Bottom Navigation, Sheets,   │    │ Sidebar Rail, Omnibar        │  │
-│  │ Mobile Today Matrix & Tabs   │    │ Kanban Deck, Note Inspector  │  │
-│  └──────────────┬───────────────┘    └──────────────┬───────────────┘  │
-│                 └──────────────────┬────────────────┘                  │
-│                                    ▼                                   │
-│                     State Management (BLoC / Cubits)                   │
-│             AuthBloc  •  TasksBloc  •  FocusCubit  •  LocaleCubit      │
-└────────────────────────────────────┬───────────────────────────────────┘
-                                     │
-┌────────────────────────────────────▼───────────────────────────────────┐
-│                          DOMAIN LAYER (ENGINES)                        │
-│  ┌───────────────────────┐ ┌───────────────────────┐ ┌───────────────┐ │
-│  │   QuickAddParser      │ │   AutoScheduler       │ │ StreakEngine  │ │
-│  │   (Natural Language)  │ │   (Time Blocking)     │ │ (Freeze/Logs) │ │
-│  └───────────────────────┘ └───────────────────────┘ └───────────────┘ │
-│  ┌───────────────────────┐ ┌───────────────────────┐ ┌───────────────┐ │
-│  │   RecurrenceEngine    │ │  GamificationEngine   │ │  IdGenerator  │ │
-│  │   (RFC 5545 RRULE)    │ │  (Deterministic XP)   │ │  (Idempotent) │ │
-│  └───────────────────────┘ └───────────────────────┘ └───────────────┘ │
-└────────────────────────────────────┬───────────────────────────────────┘
-                                     │
-┌────────────────────────────────────▼───────────────────────────────────┐
-│                            DATA LAYER                                  │
-│  ┌──────────────────────────────────────────────────────────────────┐  │
-│  │                      Repository Abstractions                     │  │
-│  │  TaskRepo • NoteRepo • HabitRepo • FriendRepo • ProjectRepo      │  │
-│  │  (Equipped with LIMIT & OFFSET pagination, Stream caching)       │  │
-│  └──────────────────────────────────┬───────────────────────────────┘  │
-│                                     ▼                                  │
-│  ┌──────────────────────────────────────────────────────────────────┐  │
-│  │                   Local SQLite Database (PowerSync)              │  │
-│  │   Indexed tables: tasks, notes, habits, habit_logs, profiles     │  │
-│  └──────────────────────────────────┬───────────────────────────────┘  │
-└─────────────────────────────────────┼──────────────────────────────────┘
-                                      │ Streaming Sync
-┌─────────────────────────────────────▼──────────────────────────────────┐
-│                          BACKEND CLOUD LAYER                           │
-│  ┌──────────────────────────────────────────────────────────────────┐  │
-│  │                  Supabase (PostgreSQL 15+)                       │  │
-│  │   Row-Level Security (RLS) • Auth • RPC Functions • Storage     │  │
-│  └──────────────────────────────────────────────────────────────────┘  │
-└────────────────────────────────────────────────────────────────────────┘
+```text
+┌────────────────────────────────────────────────────────────────────────────┐
+│                         PRESENTATION LAYER (UI)                            │
+│  ┌────────────────────────────────┐    ┌────────────────────────────────┐  │
+│  │     Mobile Layout (<900px)     │    │   Desktop Command Center       │  │
+│  │ Bottom Bar, Sheets, Widgets,   │    │ Sidebar Rail, Omnibar (Ctrl+K) │  │
+│  │ Full-Screen Adhan, Qibla Dial  │    │ Kanban, 3-Pane Vault, Calendar │  │
+│  └───────────────┬────────────────┘    └───────────────┬────────────────┘  │
+│                  └──────────────────┬──────────────────┘                   │
+│                                     ▼                                      │
+│                     State Management (BLoC / Cubits)                       │
+│            AuthBloc  •  TasksBloc  •  FocusCubit  •  LocaleCubit           │
+└─────────────────────────────────────┬──────────────────────────────────────┘
+                                      │
+┌─────────────────────────────────────▼──────────────────────────────────────┐
+│                         DOMAIN LAYER (PURE DART)                           │
+│  QuickAddParser • AutoScheduler • CalendarScheduler • RecurrenceEngine     │
+│  StreakEngine • GamificationEngine • FilterEngine • HijriDate              │
+│  IdGenerator • UpdateChecker (verified against /contract/*.json vectors)   │
+└─────────────────────────────────────┬──────────────────────────────────────┘
+                                      │
+┌─────────────────────────────────────▼──────────────────────────────────────┐
+│                      DATA & NATIVE PLATFORM LAYER                          │
+│  Repositories (Tasks, Projects, Tags, Habits, Prayers, Notes, Focus,       │
+│  Friends, CompanionShares, Badges, Profile) • SecureCredentialVault        │
+│  AppUpdateService • NeuralSoundService • AdhanSoundService                 │
+│  Native Android Kotlin: Adhan Alarm/Boot/Wakeup/KeepAlive, Keystore,       │
+│  3 Home Screen Widgets, NativeUpdateDownloader                             │
+│                                     │                                      │
+│                    Local SQLite Database (PowerSync)                       │
+└─────────────────────────────────────┼──────────────────────────────────────┘
+                                      │ Streaming Sync & Realtime
+┌─────────────────────────────────────▼──────────────────────────────────────┐
+│                           BACKEND CLOUD LAYER                              │
+│  Supabase (PostgreSQL 15+): Versioned Migrations • Row-Level Security      │
+│  Auth • SECURITY DEFINER RPCs • Realtime • Storage • PowerSync Sync Rules  │
+└────────────────────────────────────────────────────────────────────────────┘
 ```
 
-### Core Architecture Principles:
-- **Clean Architecture & Separation of Concerns:** Domain engines remain pure Dart with zero Flutter dependencies; Repositories handle data access and caching; BLoC/Cubits govern application state.
-- **Contract Test Vectors:** Domain logic (recurrence, streaks, scheduler, XP, filter) is verified against frozen JSON test vectors in `/contract/`.
-- **Obsidian Kinetic Design System:** Cyber-minimalist dark theme with high-contrast accent colors (`#10B981` Emerald, `#6366F1` Indigo, `#38BDF8` Cyan, `#F59E0B` Amber, `#EC4899` Rose).
+---
+
+## Feature Spectrum
+
+### 1. Task Matrix & Project Workspace
+- **3-Tier Priority System:** Distinct visual hierarchy for `P1` High (Crimson), `P2` Medium (Amber), and `P3` Normal (Indigo).
+- **Natural Language Quick-Add:** Parses phrases such as `"Review specs tmr at 3pm p1 #dev 45m every weekday"` into due date, time, priority, project, estimate, and recurrence.
+- **Auto-Scheduler Engine:** Packs pending tasks into open work windows around busy blocks with configurable buffers.
+- **Recurrence Engine:** Daily, weekly, and monthly `RRULE` schedules supporting fixed due-date or completion-date rollover.
+- **Inline Checklists & Filtering:** Markdown checkboxes (`- [ ]`) rendered as live progress meters; views for Inbox, Today, Upcoming, Outdated, and Projects, plus custom tags and filter studio.
+
+### 2. Unified Time-Blocking Calendar (Mobile & Desktop)
+- **All-in-One Timeline:** Displays scheduled Tasks, Habit slots, and Islamic Prayer windows together on one timeline.
+- **Zoom & Collision Awareness:** Configurable grid resolutions (`1h`, `30m`, `15m`) with overlap detection.
+- **Gregorian & Hijri Dates:** Built-in offline Kuwaiti tabular astronomical Hijri calendar conversion (`HijriDate`).
+
+### 3. Islamic Prayer Telemetry, Native Adhan Alarms & Qibla
+- **Offline Astronomical Calculation:** Computes Fajr, Dhuhr, Asr, Maghrib, and Isha locally from GPS coordinates via `adhan_dart`.
+- **Native Android Exact Adhan Alarms:** Lock-screen full-screen Adhan alarm activity, exact alarm permission checks (Android 12+), foreground keep-alive service (Android 14/15 compliant), and automatic boot rescheduling (`AdhanBootReceiver` + `AdhanAlarmStore`).
+- **Adhan Audio Library:** Bundled Muadhin recordings (Makkah, Madinah, Mishary Alafasy), preview playback, and custom device audio import.
+- **Qibla Compass:** Real-time magnetometer heading dial with smoothing and azimuth telemetry.
+- **Daily Obligations Card:** One-tap prayer completion capsules synced across devices and companions.
+
+### 4. Habits & Continuity Engine
+- **Flexible Schedules:** Daily, specific-day weekly, or interval routines with pause/enable toggles that preserve streak history.
+- **Continuity & Streak Telemetry:** Multi-cadence streak calculations, freeze allowances, and weekly consistency grids.
+- **Habit Categories & Smart Reminders:** Custom categories (icons, colors, ordering) and pre-target notification reminders.
+
+### 5. Focus Cockpit, Pomodoro & Procedural Soundscapes
+- **Customizable Protocols:** Configurable work sessions, short breaks, and long breaks with floating persistent focus bar across screens.
+- **Task Attachment:** Link any pending task to track actual vs. estimated focus minutes.
+- **Offline Procedural Neural Soundscapes:** Synthesizes seamless looping ambient WAV tracks locally in a background isolate (`Alpha Wave 10Hz`, `Gentle Rain`, `Deep Space`, `Campfire Glow`) with zero internet usage.
+- **Zen Fullscreen Mode:** Distraction-free dark timer interface.
+
+### 6. Markdown Notes Vault & Daily Journal
+- **Obsidian-Style Markdown:** Live preview, formatting toolbar, auto-continuing markdown lists, headers, quotes, and code blocks.
+- **Daily Journal Debriefs:** Morning and evening reflection cards with mood and energy telemetry plus journal streak calendar.
+- **Organization & Reading Controls:** Custom note categories, pinning, date filters, and persistent reading font-size controls (`Aa`).
+
+### 7. Companions, Accountability & Collaborative Sharing
+- **Companion Circle:** Connect with peers via unique alphanumeric friend codes (`AXIS-XXXX`).
+- **Mutual Prayer & Activity Visibility:** Live companion prayer checklists, activity stream, and XP standings leaderboard.
+- **Item Sharing & Two-Way Collaboration:** Share Tasks, Habits, Notes, or Projects as either a **Copy** or a **Collaborative** live-synced task with accept/decline workflows and deletion notices.
+
+### 8. Gamification & Mastery Badges
+- **Deterministic XP Engine:** Awards XP for on-time task completions (weighted by priority), completed focus sessions, habits, and prayers.
+- **Level Progression & Mastery Registry:** Quadratic level curve with operator ranks and unlockable mastery badges across Execution, Focus, Consistency, and Knowledge.
+
+### 9. Native Android Home Screen Widgets
+- **Today Tasks Widget** (`TodayTasksWidgetProvider`)
+- **Prayer Times Widget** (`PrayerTimesWidgetProvider`)
+- **Habit Streak Widget** (`HabitStreakWidgetProvider`)
+
+### 10. Full Bilingual & RTL Parity (English & Arabic)
+- Complete English (`en`, LTR) and Arabic (`ar`, RTL) UI localization via `AppLocalizations` and persisted `LocaleService`.
+- Automatic bidirectional text direction detection for mixed Arabic/English titles and markdown notes.
 
 ---
 
-## 🌟 Full Feature Spectrum
+## Security, Privacy & Release Integrity
 
-### 1. 🎯 Task Matrix & Project Workspace
-* **3-Tier Priority System:** Distinct styling for P1 High (Red/Coral), P2 Medium (Amber), and P3 Normal (Indigo/Muted).
-* **Natural Language Quick-Add:** Type `"Review specs tmr at 3pm p1 #dev 45m every weekday"` to automatically extract date, time, priority, project, duration, and recurrence.
-* **Auto-Scheduler Engine:** Intelligently packs pending tasks into available work windows around existing calendar busy blocks with configurable buffers.
-* **Recurrence Engine:** Supports daily, weekly, monthly interval recurring rules (`RRULE`) with fixed due-date or completion-date rollover.
-* **Subtasks & Checklists:** Inline interactive markdown checkboxes (`- [ ]`) parsed directly into task progress meters.
-* **Custom Tag Filtering & Search:** Tag pills, text search, and chronological date clustering (Overdue, Today, Tomorrow, Upcoming).
-
-### 2. 🔁 Habits & Continuity Engine
-* **Flexible Schedules:** Daily, weekly (specific days), or interval-based routines.
-* **Habit Pausing & Retention:** Temporarily pause habits without breaking streak history or resetting counters.
-* **Streak Telemetry:** Multi-cadence streak counter with freeze day allowances and historical heatmaps.
-* **Custom Habit Categories:** Define habit domains with custom icons, colors, and order.
-* **Smart Reminders:** Pre-calculated notification schedules (10 minutes and 5 minutes prior to target time).
-
-### 3. 🕌 Prayer Telemetry & Qibla Compass
-* **Offline Astronomical Calculations:** Fajr, Dhuhr, Asr, Maghrib, and Isha calculated on-device using GPS coordinates via `adhan_dart`.
-* **Dynamic Qibla Compass:** Real-time azimuth dial with magnetometer smoothing and precision heading indicator.
-* **Adhan Notifications:** Accurate prayer alerts with custom audio alarms.
-* **Daily Obligations Card:** Quick horizontal capsule toggles tracking daily prayer completions.
-
-### 4. ⏱️ Zen Focus Cockpit & Pomodoro
-* **Customizable Intervals:** Configurable work durations (e.g. 25m, 45m, 60m), short breaks, and long reboot intervals.
-* **Task Attachment:** Attach any pending task to your active focus session to track actual vs. estimated focus time.
-* **Soundscape Grid:** Ambient audio noise generators (Rain, Binaural Beats, White Noise, Cafe, Cyber Drone).
-* **Zen Fullscreen Mode:** Distraction-free, OLED-black fullscreen interface with glowing neon timer dial.
-
-### 5. 📓 Markdown Journal & Notes Vault
-* **Obsidian-Style Markdown Editor:** Real-time live preview, header formatting, lists, blockquotes, and code blocks.
-* **Daily Reflection Check-Ins:** Pre-filled morning and evening journal prompts with mood and energy telemetry tags.
-* **Note Categories:** Nested category organization with custom color markers.
-* **Dynamic Font Scaling:** In-sheet reading font size controls (`Aa` adjuster) that persist across sessions.
-
-### 6. 🤝 Companions & Mutual Accountability
-* **Companion Codes:** Connect with peers using unique alphanumeric friend codes (`AXIS-XXXX`).
-* **Standings Leaderboard:** Rank comparisons based on total XP and discipline levels.
-* **Live Activity Logs:** Real-time stream of companions completing habits, prayers, and deep work blocks.
-* **Shared Prayer Checklists:** Mutual accountability visibility for daily obligations.
-
-### 7. 🏆 RPG Gamification & Mastery Badges
-* **Deterministic XP System:** Earn XP for on-time completions, high-priority tasks (+20 XP for P1, +10 XP for P2), focus sessions, and prayer completions.
-* **Level Progression:** Quadratic level curve calculating ranks from Novice Specialist to High Commander.
-* **Mastery Badge Registry:** Unlockable achievement badges spanning Execution, Focus, Consistency, and Knowledge.
-
-### 8. 🌐 Complete Bilingual Support (English & Arabic)
-* **True RTL & LTR Directionality:** Automated text direction detection for Arabic markdown text and titles.
-* **Bilingual UI:** Instant switching between English and Arabic via the auth screen, desktop titlebar, or profile settings.
+- **Hardware-Backed Credential Vault (`SecureCredentialVault`):** Per-installation CSPRNG 256-bit keys stored via Android Keystore (`AxisVaultKeystore.kt`, AES/GCM) on Android and owner-only (`0600`) local key files on desktop. No static compile-time encryption secrets.
+- **Row-Level Security & Multi-Tenant Isolation:** Every Supabase table enforces RLS with explicit ownership or verified companion-relationship checks, `SET search_path = public, pg_temp` on `SECURITY DEFINER` RPCs, and user-scoped PowerSync sync rules.
+- **Verified Over-the-Air (OTA) Updates:** `AppUpdateService` checks GitHub Releases over HTTPS on trusted domains (`github.com`, `*.githubusercontent.com`, `*.supabase.co`), verifies `SHA256SUMS.txt` SHA-256 digests before launching native installers, and never falls back across OS architectures.
 
 ---
 
-## 💻 Installation & Setup
+## Installation & Setup
 
 ### Prerequisites
-Ensure your development workstation has the following installed:
-- [Flutter SDK](https://docs.flutter.dev/get-started/install) (`>= 3.24.0`, bundling Dart `^3.5.0`)
+- [Flutter SDK](https://docs.flutter.dev/get-started/install) (stable channel bundling Dart `^3.13.4`)
 - [Git](https://git-scm.com/)
-- **For Android Development:** Android Studio, Android SDK (`API 34+`), and Java 17+.
-- **For iOS / macOS Development:** macOS machine with Xcode 15+ and CocoaPods.
-- **For Windows Development:** Windows 10/11 with Visual Studio 2022 ("Desktop development with C++" workload installed).
-- **For Linux Development:** `clang`, `cmake`, `ninja-build`, `pkg-config`, `libgtk-3-dev`.
+- **Android:** Android Studio, Android SDK (API 34+), and Java 17+.
+- **Linux:** `clang`, `cmake`, `ninja-build`, `pkg-config`, `libgtk-3-dev`, `liblzma-dev`, `libgstreamer1.0-dev`, `libgstreamer-plugins-base1.0-dev`.
+- **Windows:** Windows 10/11 with Visual Studio 2022 ("Desktop development with C++" workload).
+- *(Optional)* **iOS / macOS:** macOS with Xcode 15+ and CocoaPods (scaffolded in Flutter; primary CI/release builds target Android, Linux, and Windows).
 
 ### Environment Configuration
+
 1. Clone the repository:
    ```bash
    git clone https://github.com/YoussefAzzaz/Tasking.git
    cd Tasking
    ```
 
-2. Copy the example environment configuration:
+2. Create your local environment file from the template (never commit `.env` or keystores):
    ```bash
    cp mobile/.env.example mobile/.env
    ```
 
-3. Fill in your credentials in `mobile/.env` (or pass via `--dart-define` flags):
+3. Populate `mobile/.env`:
    ```env
    SUPABASE_URL=https://your-project.supabase.co
    SUPABASE_ANON_KEY=your-anon-key
    POWERSYNC_URL=https://your-instance.powersync.journeyapps.com
    ```
 
-4. Install dependencies:
+4. Install Flutter dependencies:
    ```bash
    cd mobile
    flutter pub get
    ```
 
----
-
-### Mobile Installation (Android / iOS)
-
-#### Running in Development Mode
-Connect a physical device or start an emulator, then execute:
+### Running in Development
 
 ```bash
 cd mobile
 
 # Android
-flutter run -d android
-
-# iOS (macOS required)
-flutter run -d ios
-```
-
-#### Building Release Packages
-```bash
-cd mobile
-
-# Build Android APK:
-flutter build apk --release
-# Output: build/app/outputs/flutter-apk/app-release.apk
-
-# Build Android App Bundle (Play Store):
-flutter build appbundle --release
-# Output: build/app/outputs/bundle/release/app-release.aab
-
-# Build iOS Archive (App Store / TestFlight):
-flutter build ipa --release
-```
-
----
-
-### Desktop Installation (Windows / macOS / Linux)
-
-#### Running in Development Mode
-```bash
-cd mobile
-
-# Windows Desktop
-flutter run -d windows
-
-# macOS Desktop
-flutter run -d macos
+flutter run -d android --dart-define-from-file=.env
 
 # Linux Desktop
-flutter run -d linux
+flutter run -d linux --dart-define-from-file=.env
+
+# Windows Desktop
+flutter run -d windows --dart-define-from-file=.env
 ```
 
-#### Building Desktop Release Executables
+### Building Release Packages
+
 ```bash
 cd mobile
 
-# Windows Release:
-flutter build windows --release
-# Output directory: build/windows/x64/runner/Release/
+# Android APK
+flutter build apk --release --dart-define-from-file=.env
 
-# macOS Release:
-flutter build macos --release
+# Android App Bundle (Play Store)
+flutter build appbundle --release --dart-define-from-file=.env
 
-# Linux Release:
-flutter build linux --release
-
-# Register Linux desktop launcher & system icon (Ubuntu / GNOME / FreeDesktop):
+# Linux Desktop Release
+flutter build linux --release --dart-define-from-file=.env
+# Optional: register desktop launcher & icon on Linux
 ./linux/install.sh
-```
 
----
+# Windows Desktop Release
+flutter build windows --release --dart-define-from-file=.env
 
-### Windows MSIX Packaging
-Axis includes pre-configured [msix](https://pub.dev/packages/msix) packaging for enterprise deployment and Windows Store distribution:
-
-```bash
-cd mobile
+# Windows MSIX Package
 dart run msix:create
 ```
-The resulting `.msix` package will be generated at:
-`mobile/build/windows/x64/runner/Release/Axis.msix`
+
+### Automated CI & GitHub Releases
+- **CI (`.github/workflows/ci.yml`):** Runs `flutter analyze`, `flutter test -r compact`, and modified-file 400-line checks on pushes and pull requests to `main`.
+- **Releases (`.github/workflows/release.yml`):** Pushing a `v*` tag automatically builds and publishes the signed Android APK, Linux x64 tarball, Windows x64 ZIP, and `SHA256SUMS.txt` checksums to GitHub Releases.
 
 ---
 
-## 🧪 Testing & Quality Assurance
+## Testing & Quality Assurance
 
-Axis maintains a comprehensive test suite of **380+ unit, widget, and benchmark tests** enforcing strict architectural integrity:
+AXIS includes **93 test files** under `mobile/test/` spanning pure domain unit tests, contract vector verification (`/contract/*.json`), repository/sync/vault service tests, widget & Arabic RTL localization tests, regression suites, and 1M-record pagination stress benchmarks:
 
 ```bash
 cd mobile
 
-# Run all tests:
-flutter test
-
-# Run with timeout expansion (recommended when running full stress suite):
-flutter test --timeout=5m
-
-# Run static analysis and linting:
+# Static analysis
 flutter analyze
+
+# Full test suite
+flutter test -r compact
+
+# Full suite including stress benchmarks with expanded timeout
+flutter test --timeout=5m
 ```
 
-### Test Suite Structure
-- **Domain Unit Tests:** [`recurrence_and_scheduler_unit_test.dart`](file:///f:/Dev/Tasking/mobile/test/recurrence_and_scheduler_unit_test.dart), [`domain_engines_unit_test.dart`](file:///f:/Dev/Tasking/mobile/test/domain_engines_unit_test.dart), [`id_generator_test.dart`](file:///f:/Dev/Tasking/mobile/test/id_generator_test.dart).
-- **Data & Pagination Unit Tests:** [`pagination_limit_offset_unit_test.dart`](file:///f:/Dev/Tasking/mobile/test/pagination_limit_offset_unit_test.dart), [`auth_service_test.dart`](file:///f:/Dev/Tasking/mobile/test/auth_service_test.dart), [`cache_service_test.dart`](file:///f:/Dev/Tasking/mobile/test/cache_service_test.dart).
-- **Widget & Interaction Tests:** [`today_prayer_times_card_test.dart`](file:///f:/Dev/Tasking/mobile/test/today_prayer_times_card_test.dart), [`category_selector_field_test.dart`](file:///f:/Dev/Tasking/mobile/test/category_selector_field_test.dart), [`project_selector_field_test.dart`](file:///f:/Dev/Tasking/mobile/test/project_selector_field_test.dart).
-- **Stress & Scale Benchmarks:** [`stress_benchmark_test.dart`](file:///f:/Dev/Tasking/mobile/test/stress_benchmark_test.dart) (validating dataset resilience up to 1,000,000 tasks and notes).
+Key test categories:
+- **Domain & Contract Engines:** [recurrence_and_scheduler_unit_test.dart](mobile/test/recurrence_and_scheduler_unit_test.dart), [domain_engines_unit_test.dart](mobile/test/domain_engines_unit_test.dart), [quick_add_parser_test.dart](mobile/test/quick_add_parser_test.dart), [id_generator_test.dart](mobile/test/id_generator_test.dart), [update_checker_test.dart](mobile/test/update_checker_test.dart).
+- **Security, Sync & Data:** [secure_credential_vault_test.dart](mobile/test/secure_credential_vault_test.dart), [powersync_schema_test.dart](mobile/test/powersync_schema_test.dart), [pagination_limit_offset_unit_test.dart](mobile/test/pagination_limit_offset_unit_test.dart), [supabase_connector_test.dart](mobile/test/supabase_connector_test.dart).
+- **Prayers, Habits & Sharing:** [prayer_calculator_test.dart](mobile/test/prayer_calculator_test.dart), [qibla_service_test.dart](mobile/test/qibla_service_test.dart), [companion_task_sharing_e2e_test.dart](mobile/test/companion_task_sharing_e2e_test.dart), [home_widgets_test.dart](mobile/test/home_widgets_test.dart).
+- **UI, Desktop & RTL Localization:** [desktop_command_center_test.dart](mobile/test/desktop_command_center_test.dart), [desktop_calendar_screen_test.dart](mobile/test/desktop_calendar_screen_test.dart), [mobile_calendar_screen_test.dart](mobile/test/mobile_calendar_screen_test.dart), [localization_test.dart](mobile/test/localization_test.dart).
+- **Scale Benchmarks:** [stress_benchmark_test.dart](mobile/test/stress_benchmark_test.dart).
 
 ---
 
-## 📁 Directory Structure
+## Directory Structure
 
-```
+```text
 .
+├── .github/workflows/           # CI checks and multi-platform release automation
 ├── backend/
-│   ├── powersync/               # PowerSync sync rules and schema definitions
-│   └── supabase/                # PostgreSQL migrations, RLS policies, RPC scripts
-├── contract/                    # Frozen JSON test vectors for core domain logic
-├── Design/                      # Stitch design tokens and UI mockups
-├── docs/                        # Architecture documentation & changelogs
-├── mobile/                      # Main Flutter application
-│   ├── android/                 # Native Android project configuration
-│   ├── ios/                     # Native iOS project configuration
-│   ├── windows/                 # Native Windows runner & window manager config
+│   ├── powersync/               # PowerSync sync-rules.yaml and Docker configuration
+│   └── supabase/migrations/     # Versioned PostgreSQL migrations, RLS policies, RPCs
+├── branding/                    # Vector & raster brand logos, adaptive icons
+├── contract/                    # Frozen JSON contract test vectors for domain engines
+├── Design/                      # Design tokens and UI specifications
+├── docs/                        # Architecture documentation and changelogs
+├── mobile/                      # Unified Flutter application (Android, Linux, Windows)
+│   ├── android/                 # Native Kotlin Adhan alarms, Keystore vault, 3 home widgets
+│   ├── assets/                  # Offline fonts, logos, bundled Adhan audio files
+│   ├── linux/                   # Linux runner & FreeDesktop installer script
+│   ├── windows/                 # Windows runner & MSIX packaging config
 │   ├── lib/
-│   │   ├── core/                # Theme, localizations, cache, and common widgets
-│   │   │   ├── bloc/            # Application Cubits and BLoCs (Locale, Auth, Tasks, Focus)
-│   │   │   ├── cache/           # In-memory TTL caching service
-│   │   │   └── l10n/            # English and Arabic localization dictionaries
-│   │   ├── data/                # Repositories, models, and PowerSync database
-│   │   │   ├── badges/          # Gamification badge registry & user metrics
-│   │   │   ├── friends/         # Companion models, search, and activity repository
-│   │   │   └── powersync/       # App schema, table indexes, payload sanitizers
-│   │   ├── domain/              # Pure business logic engines (Scheduler, RRULE, XP)
-│   │   └── ui/                  # Adaptive presentation layer
-│   │       ├── auth/            # Authentication & language selector screens
-│   │       ├── common/          # Reusable cyber UI widgets (bars, pickers, markdown)
-│   │       ├── desktop/         # Desktop Command Center screens, Omnibar, sidebar
-│   │       ├── focus/           # Pomodoro timer, soundscape selectors, Zen view
-│   │       ├── friends/         # Companion standings and accountability tabs
-│   │       ├── habits/          # Habit trackers, category builders, Fajr dialogs
-│   │       ├── me/              # Operator profile, badge sheets, avatar service
-│   │       ├── notes/           # Markdown note editor, journal tabs, categories
-│   │       ├── shell/           # Responsive navigation shell & routing
-│   │       ├── tasks/           # Inbox, upcoming, outdated tabs, and filter studio
-│   │       └── today/           # Daily priority matrix, prayer telemetries, milestones
-│   └── test/                    # 380+ unit, widget, and stress benchmark tests
-├── Logo.png                     # Official Axis brand logo
+│   │   ├── core/                # Theme, typography, l10n (en/ar), BLoCs, vault, router
+│   │   ├── data/                # Repositories, PowerSync schema, sharing, OTA updates, audio
+│   │   ├── domain/              # Pure Dart engines (Scheduler, Calendar, RRULE, Hijri, XP)
+│   │   └── ui/                  # Adaptive Mobile & Desktop Command Center screens
+│   └── test/                    # 93 unit, integration, widget, RTL, and benchmark test files
+├── scripts/                     # Release helper scripts
+├── AGENTS.md                    # Engineering standards and agent guidelines
 ├── SPEC.md                      # Detailed technical specification
 └── README.md                    # Project documentation
 ```
-
----
-
-## 📄 License
-
-This project is licensed under the [MIT License](LICENSE).

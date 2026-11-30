@@ -6,14 +6,16 @@
 class NotificationIds {
   const NotificationIds._();
 
-  // Prayer Adhan AwesomeNotifications IDs: 1001..1005 (Fajr..Isha)
+  // Prayer Adhan AwesomeNotifications IDs: 1001..1005 (Fajr..Isha) + 1006 (Fajr awake follow-up)
   static const int adhanBase = 1000;
   static int adhanForOrder(int sortOrder) => adhanBase + sortOrder;
+  static const int fajrAwakeFollowup = 1006;
 
-  // Native Android AlarmClock requestCodes: 2001..2005 (Fajr..Isha)
+  // Native Android AlarmClock requestCodes: 2001..2005 (Fajr..Isha) + 2006 (Fajr awake follow-up)
   static const int adhanNativeAlarmBase = 2000;
   static int adhanNativeAlarmForOrder(int sortOrder) =>
       adhanNativeAlarmBase + sortOrder;
+  static const int fajrAwakeNativeAlarm = 2006;
 
   // Focus Session progress & completion notifications: 3001..3002
   static const int focusProgress = 3001;

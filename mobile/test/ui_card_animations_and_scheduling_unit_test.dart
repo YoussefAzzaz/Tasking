@@ -202,8 +202,8 @@ void main() {
     });
   });
 
-  group('CreateTaskSheet Duration Timer Picker Tests', () {
-    testWidgets('CreateTaskSheet replaces clock with duration timer and quick presets', (tester) async {
+  group('CreateTaskSheet Due Time & Duration Picker Tests', () {
+    testWidgets('CreateTaskSheet shows Due Date + Due Time top row, hides quick date chips, and updates duration presets', (tester) async {
       await tester.pumpWidget(
         MaterialApp(
           theme: AxisTheme.dark,
@@ -215,28 +215,37 @@ void main() {
         ),
       );
 
-      // Verify timer labels, required default (15 min), and preset chips exist
-      expect(find.text('TIMER (≤15M MICRO) *'), findsOneWidget);
+      // Top row displays DUE DATE and DUE TIME (no Today / Tomorrow / In 3 Days chips)
+      expect(find.text('DUE DATE'), findsOneWidget);
+      expect(find.text('DUE TIME'), findsOneWidget);
+      expect(find.byKey(const ValueKey('task_pick_time_button')), findsOneWidget);
+      expect(find.text('Today'), findsNothing);
+      expect(find.text('Tomorrow'), findsNothing);
+      expect(find.text('In 3 Days'), findsNothing);
+
+      // Duration section displays Micro badge, default 15 min, and preset chips
+      expect(find.text('TASK DURATION'), findsOneWidget);
+      expect(find.text('Micro'), findsOneWidget);
       expect(find.text('15 min'), findsOneWidget);
       expect(find.text('15m'), findsOneWidget);
       expect(find.text('30m'), findsOneWidget);
       expect(find.byIcon(Icons.bolt_rounded), findsWidgets);
 
-      // Tapping 30m preset changes duration to 30 min (non-micro)
+      // Tapping 30m preset switches badge to Focus and updates readout to 30 min
       await tester.ensureVisible(find.text('30m'));
       await tester.tap(find.text('30m'));
       await tester.pumpAndSettle();
 
       expect(find.text('30 min'), findsOneWidget);
-      expect(find.text('TASK DURATION (TIMER) *'), findsOneWidget);
+      expect(find.text('Focus'), findsOneWidget);
 
-      // Tapping 15m preset sets it back to 15 min micro-slot
+      // Tapping 15m preset switches back to Micro
       await tester.ensureVisible(find.text('15m'));
       await tester.tap(find.text('15m'));
       await tester.pumpAndSettle();
 
       expect(find.text('15 min'), findsOneWidget);
-      expect(find.text('TIMER (≤15M MICRO) *'), findsOneWidget);
+      expect(find.text('Micro'), findsOneWidget);
     });
   });
 }

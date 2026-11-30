@@ -140,8 +140,8 @@ class HabitItemTile extends StatelessWidget {
                                       Flexible(
                                         child: Text(
                                           isArabic
-                                              ? '${habit.streakDays} ${habit.streakDays == 1 ? 'يوم' : 'أيام'} تتابع'
-                                              : '${habit.streakDays}d streak',
+                                              ? '${habit.streakDays} ${habit.streakDays == 1 ? 'يوم' : 'أيام'} استمرارية'
+                                              : '${habit.streakDays}d consistency',
                                           maxLines: 1,
                                           overflow: TextOverflow.ellipsis,
                                           style: const TextStyle(

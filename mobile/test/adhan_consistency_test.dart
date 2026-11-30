@@ -1,7 +1,14 @@
 import 'dart:io';
+import 'dart:math';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:axis/data/adhan_alarm_service.dart';
+import 'package:axis/data/notifications/notification_ids.dart';
 import 'package:axis/data/prayers/adhan_notification_channels.dart';
 import 'package:axis/data/prayers/adhan_sound_service.dart';
+import 'package:axis/data/prayers/prayer_calculator.dart';
+import 'package:axis/data/habits/habit_streak_service.dart';
+import 'package:axis/domain/fajr_challenge_engine.dart';
+import 'package:axis/ui/prayers/adhan_full_screen_alarm.dart';
 
 void main() {
   group('Adhan Notification Channel & Asset Consistency Tests', () {
@@ -65,6 +72,64 @@ void main() {
       await soundService.selectSound(madinah);
       expect(refreshedCount, 1);
       expect(soundService.currentSound.id, 'madinah');
+    });
+
+    test('canonical prayer names and presentation normalize all 5 prayers uniformly', () {
+      expect(AdhanAlarmService.canonicalPrayerName('prayer_u1_isha'), 'Isha');
+      expect(AdhanAlarmService.canonicalPrayerNameAr('isha'), 'العشاء');
+      expect(AdhanAlarmService.canonicalPrayerName('MAGHRIB'), 'Maghrib');
+      expect(AdhanAlarmService.canonicalPrayerNameAr('maghrib'), 'المغرب');
+      expect(AdhanAlarmService.canonicalPrayerName('dhuhr'), 'Dhuhr');
+
+      final ishaFromId = AdhanFullScreenAlarm.resolvePrayerPresentation(
+        prayerName: 'isha',
+        prayerNameAr: 'isha',
+        prayerId: 'prayer_u1_isha',
+      );
+      final ishaCanonical = AdhanFullScreenAlarm.resolvePrayerPresentation(
+        prayerName: 'Isha',
+        prayerNameAr: 'العشاء',
+        prayerId: 'isha',
+      );
+      expect(ishaFromId.nameEn, ishaCanonical.nameEn);
+      expect(ishaFromId.nameAr, ishaCanonical.nameAr);
+      expect(ishaFromId.icon, ishaCanonical.icon);
+      expect(ishaFromId.accent, ishaCanonical.accent);
+    });
+
+    test('FajrChallengeEngine generates 3 valid escalating stages with positive answers', () {
+      final engine = FajrChallengeEngine(random: Random(123));
+      for (int r = 0; r < FajrChallengeEngine.totalMathRounds; r++) {
+        final p = engine.generateProblem(roundIndex: r);
+        expect(p.roundIndex, r);
+        expect(p.expectedAnswer, greaterThan(0));
+        expect(engine.isAnswerCorrect(p, '${p.expectedAnswer}'), isTrue);
+        expect(engine.isAnswerCorrect(p, '${p.expectedAnswer + 1}'), isFalse);
+      }
+    });
+
+    test('formatAdanTime emits ASCII en_US AM/PM parseable for PM prayers', () {
+      const calc = PrayerCalculator();
+      final maghrib = DateTime(2026, 11, 30, 17, 47);
+      final formatted = calc.formatAdanTime(maghrib);
+      expect(formatted, '05:47 PM');
+      expect(HabitStreakService.parseTimeToMinutes(formatted), 17 * 60 + 47);
+    });
+
+    test('Fajr awake follow-up IDs remain disjoint from all daily prayer IDs', () {
+      final allIds = {
+        for (int i = 1; i <= 5; i++) NotificationIds.adhanForOrder(i),
+        for (int i = 1; i <= 5; i++) NotificationIds.adhanNativeAlarmForOrder(i),
+        NotificationIds.fajrAwakeFollowup,
+        NotificationIds.fajrAwakeNativeAlarm,
+        NotificationIds.focusProgress,
+        NotificationIds.focusCompleted,
+        NotificationIds.keepAliveForeground,
+        NotificationIds.keepAliveWakeup,
+        NotificationIds.keepAliveRestart,
+        NotificationIds.fajrLegacyWakeup,
+      };
+      expect(allIds.length, 18);
     });
   });
 }

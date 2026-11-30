@@ -94,7 +94,7 @@ class CompanionBadgesList extends StatelessWidget {
                       Text(
                         l10n.isArabic
                             ? 'المواظبة على العادات والصلوات تفتح شارات التميز.'
-                            : 'Completing daily habits, prayers, and streaks unlocks mastery badges.',
+                            : 'Completing daily habits, prayers, and consistency unlocks mastery badges.',
                         style: AxisFonts.getFont('Geist', fontSize: 11, color: AxisColors.textDim),
                       ),
                     ],

@@ -107,7 +107,7 @@ class AppLocalizations {
   String get maghrib => isArabic ? 'المغرب' : 'Maghrib';
   String get isha => isArabic ? 'العشاء' : 'Isha';
   String get nextPrayer => isArabic ? 'الصلاة القادمة' : 'Next Prayer';
-  String get prayerStreak => isArabic ? 'سلسلة الصلوات' : 'Prayer Streak';
+  String get prayerStreak => isArabic ? 'الاستمرارية في الصلوات' : 'Prayer Consistency';
   String get allPrayersDone => isArabic ? 'تمت جميع صلوات اليوم' : 'All Prayers Completed';
   String get missingPrayers => isArabic ? 'صلوات متبقية اليوم' : 'Missing Prayers Today';
   String get prayersCompletedToday => isArabic ? 'صلوات مكتملة اليوم' : 'prayers completed today';
@@ -148,7 +148,7 @@ class AppLocalizations {
   String get newHabit => isArabic ? 'عادة جديدة' : 'New Habit';
   String get addHabit => isArabic ? 'إضافة عادة' : 'Add Habit';
   String get habitTitle => isArabic ? 'عنوان العادة' : 'Habit Title';
-  String get streak => isArabic ? 'التتابع' : 'Streak';
+  String get streak => isArabic ? 'الاستمرارية' : 'Consistency';
   String get days => isArabic ? 'أيام' : 'days';
   String get day => isArabic ? 'يوم' : 'day';
   String get daily => isArabic ? 'يومي' : 'Daily';
@@ -318,7 +318,7 @@ class AppLocalizations {
   String get accept => isArabic ? 'قبول' : 'Accept';
   String get decline => isArabic ? 'رفض' : 'Decline';
   String get pendingRequest => isArabic ? 'طلب معلق' : 'Pending Request';
-  String get prayerStreakLabel => isArabic ? 'سلسلة أيام متتالية' : 'day streak';
+  String get prayerStreakLabel => isArabic ? 'أيام استمرارية' : 'day consistency';
   String get todaysBoard => isArabic ? 'لوحة اليوم' : "Today's Board";
   String get weeklyStandings => isArabic ? 'الترتيب الأسبوعي' : 'Weekly Standings';
   String get circle => isArabic ? 'الدائرة' : 'Circle';
@@ -415,7 +415,7 @@ class AppLocalizations {
     'maghrib': 'المغرب',
     'isha': 'العشاء',
     'next prayer': 'الصلاة القادمة',
-    'prayer streak': 'سلسلة الصلوات',
+    'prayer streak': 'الاستمرارية في الصلوات',
     'all prayers completed': 'تمت جميع صلوات اليوم',
     'missing prayers today': 'صلوات متبقية اليوم',
     'missing prayers': 'صلوات متبقية',
@@ -481,23 +481,23 @@ class AppLocalizations {
     'category': 'التصنيف',
     'categories': 'التصنيفات',
 
-    // Habits & Streaks
+    // Habits & Consistency
     'new habit': 'عادة جديدة',
     'add habit': 'إضافة عادة',
     'habit title': 'عنوان العادة',
     'habit routines by category': 'العادات والروتين حسب التصنيف',
-    'reset habit streak?': 'إعادة تعيين تتابع العادات؟',
-    'streak': 'التتابع',
+    'reset habit streak?': 'إعادة تعيين استمرارية العادات؟',
+    'streak': 'الاستمرارية',
     'days': 'أيام',
     'day': 'يوم',
-    'days streak': 'أيام متتالية',
-    'day streak': 'أيام متتالية',
+    'days streak': 'أيام استمرارية',
+    'day streak': 'أيام استمرارية',
     'daily': 'يومي',
     'weekly': 'أسبوعي',
     'monthly': 'شهري',
     'no habits yet': 'لا توجد عادات بعد',
-    'best streak': 'أفضل تتابع',
-    'current streak': 'التتابع الحالي',
+    'best streak': 'أفضل استمرارية',
+    'current streak': 'الاستمرارية الحالية',
     'monthly rate': 'المعدل الشهري',
 
     // Focus & Pomodoro
@@ -788,7 +788,7 @@ class AppLocalizations {
     'capture timeline milestones, key wins, blockers, and reflections.': 'التقط المحطات الرئيسية، الإنجازات، التحديات، والتأملات الشخصية.',
     'start today\'s journal entry': 'بدء تدوينة يوميات اليوم',
     'prayer telemetry': 'قياسات الصلوات',
-    'streaks & habit loops': 'التتابع وحلقات العادات',
+    'streaks & habit loops': 'الاستمرارية وحلقات العادات',
     'view ↗': 'عرض ↗',
     'task preview // today\'s stream': 'معاينة المهمة // مسار اليوم',
     'checklist subtasks': 'المهام الفرعية',

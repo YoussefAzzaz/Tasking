@@ -268,8 +268,12 @@ class PrayerCalculator {
     return raw.replaceAll(' AM', '').replaceAll(' PM', '').trim();
   }
 
-  /// Formats DateTime into 12h AM/PM Adhan display string
-  String formatAdanTime(DateTime dt) => DateFormat('hh:mm a').format(dt.toLocal());
+  /// Formats DateTime into 12h AM/PM Adhan display string using ASCII en_US digits/meridiem.
+  // Root cause: DateFormat('hh:mm a') without explicit 'en_US' locale can emit
+  // Arabic numerals/meridiem under Arabic locale, causing parseTimeToMinutes in
+  // isAfterAdhanTime to misparse PM prayers (Dhuhr/Asr/Maghrib/Isha) as AM.
+  String formatAdanTime(DateTime dt) =>
+      DateFormat('hh:mm a', 'en_US').format(dt.toLocal());
 
   /// Default canonical 5 prayers fallback list
   static List<Prayer> defaultPrayers([String? userId]) {

@@ -21,7 +21,7 @@ Future<bool?> showConfirmResetPrayersDialog(BuildContext context) {
       content: Text(
         context.isArabic
             ? "سيؤدي هذا إلى إعادة ضبط جميع الصلوات الخمس اليومية كغير مكتملة لليوم مع الحفاظ على نقاط الخبرة والتقدم بأمان."
-            : "This will reset all 5 daily prayers back to undone for today. Your accumulated EXP and streak progress will be safely preserved.",
+            : "This will reset all 5 daily prayers back to undone for today. Your accumulated EXP and consistency progress will be safely preserved.",
         style: const TextStyle(color: AxisColors.textMuted),
       ),
       actions: [

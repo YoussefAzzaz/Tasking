@@ -304,7 +304,7 @@ class _DesktopDailyHabitsCardState extends State<DesktopDailyHabitsCard> {
                   const Icon(Icons.local_fire_department_rounded, size: 14, color: AxisColors.warning),
                   const SizedBox(width: 2),
                   Text(
-                    isArabic ? 'تتابع ${habit.streakDays} أيام' : '${habit.streakDays}d streak',
+                    isArabic ? 'استمرارية ${habit.streakDays} أيام' : '${habit.streakDays}d consistency',
                     style: AxisFonts.spaceGrotesk(
                       fontSize: 11,
                       fontWeight: FontWeight.w600,

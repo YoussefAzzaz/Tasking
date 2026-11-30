@@ -53,7 +53,7 @@ class CommandDeckStatsRow extends StatelessWidget {
                     const SizedBox(width: 12),
                     Expanded(
                       child: _MetricCard(
-                        title: isArabic ? 'تتابع العادات' : 'HABIT STREAK',
+                        title: isArabic ? 'الاستمرارية في العادات' : 'HABIT CONSISTENCY',
                         value: isArabic ? '$maxStreak أيام' : '$maxStreak Days',
                         caption: isArabic ? 'أفضل التزام' : 'Best adherence',
                         icon: Icons.local_fire_department_rounded,
