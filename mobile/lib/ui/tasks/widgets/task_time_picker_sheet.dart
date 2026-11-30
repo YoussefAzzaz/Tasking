@@ -3,10 +3,11 @@ import 'package:axis/core/l10n/app_localizations.dart';
 import 'package:axis/core/theme.dart';
 import 'package:axis/core/widgets.dart';
 import 'package:axis/domain/calendar_scheduler.dart';
+import 'package:axis/ui/tasks/widgets/task_time_analog_watch.dart';
 import 'package:axis/ui/tasks/widgets/task_time_picker_controls.dart';
 
-/// Robust AXIS Due Time picker modal with precision hour/minute steppers,
-/// AM/PM toggle, quarter-hour snaps, +/-15m nudges, and curated time-of-day slots.
+/// AXIS Due Time picker modal combining the classic circular analog watch dial
+/// with curated quick time-of-day slots and Auto / Set actions.
 class TaskTimePickerSheet extends StatefulWidget {
   const TaskTimePickerSheet({
     super.key,
@@ -106,6 +107,19 @@ class _TaskTimePickerSheetState extends State<TaskTimePickerSheet> {
   void _setPeriod(bool pm) {
     if (pm == _isPm) return;
     _setMinutes(_totalMinutes + (pm ? 12 * 60 : -12 * 60));
+  }
+
+  void _setHour12(int nextHour12) {
+    final normalized12 = ((nextHour12 - 1) % 12 + 12) % 12 + 1;
+    final hour24 = _isPm
+        ? (normalized12 == 12 ? 12 : normalized12 + 12)
+        : (normalized12 == 12 ? 0 : normalized12);
+    _setMinutes(hour24 * 60 + _minute);
+  }
+
+  void _setMinuteValue(int nextMinute) {
+    final clampedMin = ((nextMinute % 60) + 60) % 60;
+    _setMinutes(_hour24 * 60 + clampedMin);
   }
 
   String _formatTime(BuildContext context, TimeOfDay t) =>
@@ -234,22 +248,15 @@ class _TaskTimePickerSheetState extends State<TaskTimePickerSheet> {
                 ),
               ],
             ),
-            const SizedBox(height: 14),
-            TaskTimeDigitalDial(
+            const SizedBox(height: 12),
+            TaskTimeAnalogWatch(
               hour12: _hour12,
               minute: _minute,
               isPm: _isPm,
               isArabic: isArabic,
-              onHourDelta: (d) => _setMinutes(_totalMinutes + d * 60),
-              onMinuteDelta: (d) => _setMinutes(_totalMinutes + d),
+              onHourSelected: _setHour12,
+              onMinuteSelected: _setMinuteValue,
               onPeriodChanged: _setPeriod,
-            ),
-            const SizedBox(height: 10),
-            TaskTimeQuarterNudgeBar(
-              currentMinute: _minute,
-              isArabic: isArabic,
-              onNudgeMinutes: (d) => _setMinutes(_totalMinutes + d),
-              onSelectMinute: (m) => _setMinutes(_hour24 * 60 + m),
             ),
             const SizedBox(height: 16),
             Text(
