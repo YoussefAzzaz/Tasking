@@ -15,6 +15,9 @@ import 'package:axis/ui/debug/adhan_alarm_debug_screen.dart';
 import 'package:axis/data/auth_service.dart';
 import 'package:axis/core/widget_navigation_service.dart';
 import 'package:axis/ui/shell/app_shell.dart';
+import 'package:axis/data/onboarding/onboarding_service.dart';
+import 'package:axis/domain/onboarding_flow.dart';
+import 'package:axis/ui/onboarding/onboarding_screen.dart';
 
 export 'package:axis/ui/shell/app_shell.dart';
 export 'package:axis/ui/shell/floating_focus_session_bar.dart';
@@ -35,7 +38,12 @@ String _computeInitialLocation() {
 final router = GoRouter(
   navigatorKey: rootNavigatorKey,
   initialLocation: _computeInitialLocation(),
-  refreshListenable: AuthService().authStateNotifier,
+  // Root cause: the tour decision lives outside AuthService, so finishing or skipping
+  // it must also re-run redirects or the router would keep showing /onboarding.
+  refreshListenable: Listenable.merge([
+    AuthService().authStateNotifier,
+    OnboardingService().statusNotifier,
+  ]),
   onException: (context, state, routerInstance) {
     final hasSession = AuthService().hasActiveSession;
     final widgetRoute = WidgetNavigationService.routeFromUri(state.uri);
@@ -62,7 +70,16 @@ final router = GoRouter(
     if (isAuthenticated && !auth.isSessionExpired && isAuthRoute) {
       return WidgetNavigationService().resolveInitialAuthenticatedRoute();
     }
-    return null;
+    // First-run product tour: once per installation, for new and existing users.
+    // Runs last so auth and splash rules always win and Adhan alarms (which are
+    // pushed on the root navigator) are never blocked by it.
+    return resolveOnboardingRedirect(
+      matchedLocation: state.matchedLocation,
+      uri: state.uri,
+      hasSession: hasSession,
+      status: OnboardingService().status,
+      resolveHome: WidgetNavigationService().resolveInitialAuthenticatedRoute,
+    );
   },
   routes: [
     GoRoute(
@@ -72,6 +89,13 @@ final router = GoRouter(
     GoRoute(
       path: '/auth',
       builder: (context, state) => const AuthScreen(),
+    ),
+    GoRoute(
+      path: '/onboarding',
+      builder: (context, state) => OnboardingScreen(
+        replay: state.uri.queryParameters['replay'] == '1',
+        returnPath: state.uri.queryParameters['from'],
+      ),
     ),
     StatefulShellRoute.indexedStack(
       builder: (context, state, navigationShell) {

@@ -188,8 +188,8 @@ class AppUpdateService {
       );
     } catch (_) {
       // Fallback to pubspec default if PackageInfo unavailable in testing
-      _cachedCurrentVersion ??= '1.3.6';
-      _cachedCurrentBuildNumber ??= 31;
+      _cachedCurrentVersion ??= '1.3.7';
+      _cachedCurrentBuildNumber ??= 32;
       return SemanticVersion.parse(_cachedCurrentVersion!, _cachedCurrentBuildNumber);
     }
   }

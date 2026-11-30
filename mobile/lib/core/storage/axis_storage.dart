@@ -87,6 +87,14 @@ class AxisStorage {
     return File(p.join(prefDir.path, 'reading_preferences.json'));
   }
 
+  /// File recording whether the first-run tour was completed or skipped:
+  /// `<Documents>/axis/preferences/onboarding_state.json`
+  static Future<File> getOnboardingStateFile() async {
+    await ensureInitializedAndMigrated();
+    final prefDir = await getPreferencesDirectory();
+    return File(p.join(prefDir.path, 'onboarding_state.json'));
+  }
+
   /// File for cached user credentials: `<Documents>/axis/preferences/last_saved_credentials.json`
   static Future<File> getLastSavedCredentialsFile() async {
     await ensureInitializedAndMigrated();

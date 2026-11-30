@@ -29,6 +29,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:awesome_notifications/awesome_notifications.dart';
 import 'package:axis/core/bloc/blocs.dart';
 import 'package:axis/data/updates/app_update_service.dart';
+import 'package:axis/data/onboarding/onboarding_service.dart';
 import 'package:axis/ui/common/updates/update_notice_modal.dart';
 import 'dart:async';
 
@@ -80,6 +81,7 @@ Future<void> main() async {
     await AuthService().init();
     await Future.wait([
       LocaleService().init(),
+      OnboardingService().init(),
       WidgetNavigationService().init(),
     ]);
     unawaited(UserProfileRepository().getProfile());

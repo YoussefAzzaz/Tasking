@@ -4,6 +4,11 @@
 - Minor version increments only after reaching patch `.10`: `x.y.0` through `x.y.10` increment the patch digit, then roll over to `x.(y+1).0` (e.g., `1.2.10` -> `1.3.0`, staying on `1.3.x` until `1.3.10`, then `1.4.0`), encoded in `SemanticVersion.nextAxisReleaseVersion()`.
 - UI labels display only the semantic version (`v1.3.0`) without internal build numbers.
 
+## v1.3.7: Essential 5-Step Onboarding Tour & Home Screen Widget Guide
+- Added an adaptive, bilingual (EN LTR / AR RTL) 5-step **App Tour** (`OnboardingScreen`, `OnboardingService`, `router.dart`) that runs once for both new and existing users, can be skipped anytime (`Skip` or `Esc`), and never interrupts splash/auth/Adhan alarms.
+- Covers AXIS essentials cleanly without cognitive overload: offline-first workspace + live language toggle, smart tasks + unified calendar + Focus, Adhan alarms + Qibla + habits + notes/companions, dedicated Android **Home Screen Widgets** showcase (`Today Tasks`, `Prayer Times`, `Habit Streaks`), and optional Android Adhan permissions readiness check.
+- Added a replay card (`AppTourCard`) in mobile [MeScreen](mobile/lib/ui/me/me_screen.dart) and desktop [ProfileSettingsScreen](mobile/lib/ui/desktop/screens/profile_settings_screen.dart).
+
 ## v1.3.3: Offline Auth Resilience, Fast Logout & Session Banner Fix
 - Stopped offline launches with an expired JWT access token from falsely marking the session expired by separating network/retryable errors from server-confirmed auth rejections in [AuthService](mobile/lib/data/auth_service.dart), [PowerSync](mobile/lib/data/powersync_db.dart), [SupabaseConnector](mobile/lib/data/powersync/supabase_connector.dart), and [NetworkService](mobile/lib/data/network_service.dart).
 - Made [SessionExpiredBanner](mobile/lib/ui/shell/session_expired_banner.dart) auto-hide offline, added a dismiss button and working Log Out button, and updated [router.dart](mobile/lib/core/router.dart) so `/auth` is always reachable when a session is expired.

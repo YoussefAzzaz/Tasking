@@ -1,7 +1,6 @@
 import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
-import 'package:axis/core/typography.dart';
 
 import '../../../core/theme.dart';
 import '../../../core/l10n/app_localizations.dart';
@@ -11,7 +10,6 @@ import '../../../data/note_category_repository.dart';
 import '../../../data/tag_repository.dart';
 import '../../../data/user_profile_repository.dart';
 import '../core/desktop_layout.dart';
-import '../widgets/accent_button.dart';
 import 'profile/desktop_language_card.dart';
 import 'profile/desktop_reading_card.dart';
 import 'profile/desktop_mastery_badges_card.dart';
@@ -20,6 +18,8 @@ import 'profile/desktop_note_categories_card.dart';
 import 'profile/desktop_habit_categories_card.dart';
 import 'profile/desktop_update_card.dart';
 import 'profile/operator_identity_card.dart';
+import 'profile/profile_settings_header.dart';
+import '../../onboarding/widgets/app_tour_card.dart';
 
 export 'profile/desktop_language_card.dart';
 export 'profile/desktop_reading_card.dart';
@@ -296,6 +296,8 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
               onAddTag: _handleAddTag,
             ),
             const SizedBox(height: DesktopLayout.sectionSpacing),
+            const AppTourCard(compact: true),
+            const SizedBox(height: DesktopLayout.sectionSpacing),
             const DesktopUpdateCard(),
           ],
         );
@@ -305,7 +307,11 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              _buildHeader(compact: constraints.maxWidth < 640),
+              ProfileSettingsHeader(
+                compact: constraints.maxWidth < 640,
+                isSaving: _isSaving,
+                onSave: _handleSaveProfile,
+              ),
               const SizedBox(height: DesktopLayout.sectionSpacing),
               if (useSingleColumn) ...[
                 leftCards,
@@ -324,76 +330,6 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
           ),
         );
       },
-    );
-  }
-
-  Widget _buildHeader({required bool compact}) {
-    final l10n = AppLocalizations.of(context);
-    final isAr = l10n.isArabic;
-
-    final titleColumn = Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text(
-          isAr ? 'الإعدادات / ملف المشغل' : 'SETTINGS / OPERATOR PROFILE',
-          style: AxisFonts.spaceGrotesk(
-            fontSize: 10,
-            fontWeight: FontWeight.w700,
-            letterSpacing: 1.0,
-            color: AxisColors.secondary,
-          ),
-        ),
-        const SizedBox(height: 4),
-        Text(
-          isAr ? 'الحساب والتخصيص' : 'Account & Customization',
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: AxisFonts.spaceGrotesk(
-            fontSize: 24,
-            fontWeight: FontWeight.w700,
-            color: AxisColors.textHigh,
-          ),
-        ),
-        const SizedBox(height: 4),
-        Text(
-          isAr
-              ? 'إدارة بيانات المشغل، مزامنة قاعدة البيانات، وتصنيفات العناصر'
-              : 'Manage operator credentials, database synchronization, and entity labels',
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
-          style: AxisFonts.getFont('Geist',
-              fontSize: 13, color: AxisColors.textMuted),
-        ),
-      ],
-    );
-
-    final saveButton = AccentButton(
-      label: isAr ? 'حفظ التغييرات' : 'Save Changes',
-      icon: Icons.save_rounded,
-      isLoading: _isSaving,
-      onPressed: _handleSaveProfile,
-    );
-
-    if (compact) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          titleColumn,
-          const SizedBox(height: 12),
-          saveButton,
-        ],
-      );
-    }
-
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      crossAxisAlignment: CrossAxisAlignment.end,
-      children: [
-        Expanded(child: titleColumn),
-        const SizedBox(width: 16),
-        saveButton,
-      ],
     );
   }
 }

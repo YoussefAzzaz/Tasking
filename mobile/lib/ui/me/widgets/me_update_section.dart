@@ -20,8 +20,8 @@ class MeUpdateSection extends StatefulWidget {
 
 class _MeUpdateSectionState extends State<MeUpdateSection> {
   late final AppUpdateService _service;
-  String _versionStr = '1.3.6';
-  int _buildNumber = 31;
+  String _versionStr = '1.3.7';
+  int _buildNumber = 32;
   bool _isChecking = false;
 
   @override
