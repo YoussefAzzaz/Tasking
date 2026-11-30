@@ -1,5 +1,6 @@
 package com.axis.axis
 
+import android.app.NotificationManager
 import android.content.Context
 import android.media.AudioAttributes
 import android.media.AudioFocusRequest
@@ -19,7 +20,11 @@ import java.io.File
  */
 internal object AdhanAudioController {
     private const val WATCHDOG_INTERVAL_MS = 500L
+    private const val MAX_LOOP_DURATION_MS = 120_000L // 2-minute safety cap for looping Fajr alarm
     private const val LOUDNESS_GAIN_MB = 300 // +3.0 dB clean headroom boost
+    private val ACTIVE_ADHAN_NOTIFICATION_IDS = intArrayOf(
+        1001, 1002, 1003, 1004, 1005, 1006, 8888, 9002, 9991,
+    )
 
     @Volatile
     var isRinging: Boolean = false
@@ -34,6 +39,9 @@ internal object AdhanAudioController {
     private var audioFocusRequest: AudioFocusRequest? = null
     private var legacyFocusListener: AudioManager.OnAudioFocusChangeListener? = null
     private var watchdogRunnable: Runnable? = null
+    private var autoStopRunnable: Runnable? = null
+    private var loopingPlayback: Boolean = false
+    private var onCompletionCallback: (() -> Unit)? = null
 
     /**
      * Immediately raises Android's STREAM_ALARM to maximum volume, remembering
@@ -62,31 +70,46 @@ internal object AdhanAudioController {
     }
 
     /**
-     * Starts looping native Adhan playback on USAGE_ALARM at maximum volume.
-     * Root cause: Flutter's audioplayers MediaPlayer previously competed with
-     * AwesomeNotifications audio focus and got ducked to low voice on daytime
-     * prayers (Dhuhr/Asr/Maghrib/Isha) without enforcing STREAM_ALARM volume.
+     * Starts native Adhan playback on USAGE_ALARM at maximum volume.
+     * Root cause: previously set `mp.isLooping = true` unconditionally and had
+     * the 500ms watchdog restart stopped players, causing daytime Adhans to repeat
+     * indefinitely and resist stopping. Only loop when explicitly requested (Fajr),
+     * enforce a 2-minute safety cap on looping alarms, and notify Dart on completion.
      */
     fun start(
         context: Context,
         soundId: String?,
         localFilePath: String?,
+        loop: Boolean = false,
+        onCompleted: (() -> Unit)? = null,
     ): Boolean {
         val appContext = context.applicationContext
         synchronized(lock) {
+            cancelActiveAdhanNotifications(appContext)
             enforceMaxAlarmVolume(appContext)
 
             if (isRinging && mediaPlayer?.isPlaying == true) {
+                loopingPlayback = loop
+                onCompletionCallback = onCompleted
                 try {
+                    mediaPlayer?.isLooping = loop
                     mediaPlayer?.setVolume(1.0f, 1.0f)
                 } catch (_: Exception) {
                 }
                 startWatchdog(appContext)
+                if (loop) {
+                    scheduleAutoStop(appContext)
+                } else {
+                    cancelAutoStop()
+                }
                 return true
             }
 
             releasePlayerOnly()
+            cancelAutoStop()
             isRinging = true
+            loopingPlayback = loop
+            onCompletionCallback = onCompleted
             requestExclusiveAlarmFocus(appContext)
 
             return try {
@@ -97,7 +120,7 @@ internal object AdhanAudioController {
                     .build()
                 mp.setAudioAttributes(attrs)
                 mp.setWakeMode(appContext, PowerManager.PARTIAL_WAKE_LOCK)
-                mp.isLooping = true
+                mp.isLooping = loop
 
                 val customFile = localFilePath?.takeIf { it.isNotBlank() }?.let { File(it) }
                 if (customFile != null && customFile.exists() && customFile.canRead()) {
@@ -110,15 +133,25 @@ internal object AdhanAudioController {
                     }
                 }
 
+                mp.setOnCompletionListener {
+                    handlePlaybackFinished(appContext)
+                }
+
                 mp.prepare()
                 mp.setVolume(1.0f, 1.0f)
                 attachLoudnessEnhancer(mp)
                 mp.start()
                 mediaPlayer = mp
                 startWatchdog(appContext)
+                if (loop) {
+                    scheduleAutoStop(appContext)
+                }
                 true
             } catch (_: Exception) {
                 isRinging = false
+                loopingPlayback = false
+                onCompletionCallback = null
+                cancelAutoStop()
                 releasePlayerOnly()
                 abandonAudioFocus()
                 false
@@ -128,16 +161,67 @@ internal object AdhanAudioController {
 
     /**
      * Stops native Adhan playback, cancels the volume watchdog, releases audio
-     * focus, and restores the user's prior STREAM_ALARM volume.
+     * focus, clears displayed Adhan notifications so OS ringtones stop immediately,
+     * and restores the user's prior STREAM_ALARM volume.
      */
     fun stop(context: Context) {
+        val appContext = context.applicationContext
         synchronized(lock) {
             isRinging = false
+            loopingPlayback = false
+            onCompletionCallback = null
+            cancelAutoStop()
             stopWatchdog()
             releasePlayerOnly()
             abandonAudioFocus()
-            restorePreviousAlarmVolume(context.applicationContext)
+            restorePreviousAlarmVolume(appContext)
+            cancelActiveAdhanNotifications(appContext)
         }
+    }
+
+    private fun handlePlaybackFinished(appContext: Context) {
+        val callback: (() -> Unit)?
+        synchronized(lock) {
+            if (!isRinging) return
+            isRinging = false
+            loopingPlayback = false
+            callback = onCompletionCallback
+            onCompletionCallback = null
+            cancelAutoStop()
+            stopWatchdog()
+            releasePlayerOnly()
+            abandonAudioFocus()
+            restorePreviousAlarmVolume(appContext)
+            cancelActiveAdhanNotifications(appContext)
+        }
+        if (callback != null) {
+            mainHandler.post { callback.invoke() }
+        }
+    }
+
+    private fun cancelActiveAdhanNotifications(context: Context) {
+        val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
+            ?: return
+        for (id in ACTIVE_ADHAN_NOTIFICATION_IDS) {
+            try {
+                nm.cancel(id)
+            } catch (_: Exception) {
+            }
+        }
+    }
+
+    private fun scheduleAutoStop(appContext: Context) {
+        cancelAutoStop()
+        val runnable = Runnable {
+            handlePlaybackFinished(appContext)
+        }
+        autoStopRunnable = runnable
+        mainHandler.postDelayed(runnable, MAX_LOOP_DURATION_MS)
+    }
+
+    private fun cancelAutoStop() {
+        autoStopRunnable?.let { mainHandler.removeCallbacks(it) }
+        autoStopRunnable = null
     }
 
     private fun resolveRawResource(soundId: String?): Int {
@@ -182,7 +266,7 @@ internal object AdhanAudioController {
                         enforceMaxAlarmVolume(context)
                         try {
                             mediaPlayer?.setVolume(1.0f, 1.0f)
-                            if (mediaPlayer != null && mediaPlayer?.isPlaying == false) {
+                            if (loopingPlayback && mediaPlayer != null && mediaPlayer?.isPlaying == false) {
                                 mediaPlayer?.start()
                             }
                         } catch (_: Exception) {
@@ -243,7 +327,7 @@ internal object AdhanAudioController {
                     enforceMaxAlarmVolume(context)
                     try {
                         mediaPlayer?.setVolume(1.0f, 1.0f)
-                        if (mediaPlayer != null && mediaPlayer?.isPlaying == false) {
+                        if (loopingPlayback && mediaPlayer != null && mediaPlayer?.isPlaying == false) {
                             mediaPlayer?.start()
                         }
                     } catch (_: Exception) {

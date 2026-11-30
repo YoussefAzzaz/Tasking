@@ -11,6 +11,12 @@ import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterActivity() {
+    companion object {
+        @Volatile
+        var isInForeground: Boolean = false
+            private set
+    }
+
     private val SETTINGS_CHANNEL = "com.axis.axis/settings"
     private val UPDATER_CHANNEL = "com.axis.axis/updater"
     private var settingsChannel: MethodChannel? = null
@@ -69,6 +75,12 @@ class MainActivity : FlutterActivity() {
             AdhanMethodChannelHandler(
                 activity = this,
                 onClearWakeFlags = { clearLockScreenWakeFlags() },
+                onAudioCompleted = {
+                    runOnUiThread {
+                        clearLockScreenWakeFlags()
+                        settingsChannel?.invokeMethod("onAdhanAudioCompleted", null)
+                    }
+                },
                 onConsumePendingLaunch = {
                     val payload = pendingAdhanPayload
                     pendingAdhanPayload = null
@@ -76,6 +88,16 @@ class MainActivity : FlutterActivity() {
                 },
             ),
         )
+    }
+
+    override fun onResume() {
+        super.onResume()
+        isInForeground = true
+    }
+
+    override fun onPause() {
+        isInForeground = false
+        super.onPause()
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -96,6 +118,16 @@ class MainActivity : FlutterActivity() {
         setIntent(intent)
         val adhanPayload = extractAdhanPayload(intent)
         if (adhanPayload != null) {
+            if (AdhanAlarmStore.isPrayerDismissedToday(
+                    applicationContext,
+                    adhanPayload["prayerId"],
+                    adhanPayload["prayerName"],
+                )
+            ) {
+                AdhanKeepAliveService.cancelWakeupNotification(applicationContext)
+                clearLockScreenWakeFlags()
+                return
+            }
             enableLockScreenWakeFlags()
             val channel = settingsChannel
             if (channel != null) {

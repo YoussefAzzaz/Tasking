@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:go_router/go_router.dart';
 import 'package:axis/core/router.dart';
 import 'package:axis/core/theme.dart';
 import 'package:axis/core/typography.dart';
@@ -11,7 +10,8 @@ import 'package:axis/ui/habits/widgets/fajr_alarm_dialog.dart';
 import 'package:axis/ui/prayers/adhan_alarm_presentation.dart';
 
 /// Unified full-screen Adhan alarm overlay shared identically across all 5 prayers
-/// (Fajr, Dhuhr, Asr, Maghrib, Isha), guaranteed to mount at most one active route.
+/// (Fajr, Dhuhr, Asr, Maghrib, Isha), guaranteed to mount at most one active route
+/// and remove that exact route cleanly on dismiss, snooze, or audio completion.
 class AdhanFullScreenAlarm extends StatefulWidget {
   final String prayerName;
   final String prayerNameAr;
@@ -27,6 +27,7 @@ class AdhanFullScreenAlarm extends StatefulWidget {
   });
 
   static bool _routeActive = false;
+  static Route<dynamic>? _activeRoute;
 
   static AdhanPrayerPresentation resolvePrayerPresentation({
     required String prayerName,
@@ -48,9 +49,13 @@ class AdhanFullScreenAlarm extends StatefulWidget {
     String? prayerId,
   }) {
     // Root cause: AppShell/SplashScreen and concurrent native/notification triggers
-    // could push two stacked AdhanFullScreenAlarm routes (notably at Isha).
-    // Guard with both _routeActive and service flag, and consume pending metadata immediately.
-    if (_routeActive || AdhanAlarmService().isFullScreenAlarmShowing) return;
+    // could push stacked AdhanFullScreenAlarm routes. Guard with _routeActive,
+    // _activeRoute, and service flag, and consume pending metadata immediately.
+    if (_routeActive ||
+        _activeRoute != null ||
+        AdhanAlarmService().isFullScreenAlarmShowing) {
+      return;
+    }
     _routeActive = true;
     AdhanAlarmService().isFullScreenAlarmShowing = true;
     AdhanAlarmService().consumeActiveAdhanInfo();
@@ -62,54 +67,65 @@ class AdhanFullScreenAlarm extends StatefulWidget {
     );
 
     final targetCtx = rootNavigatorKey.currentContext ?? context;
-    Navigator.of(targetCtx, rootNavigator: true)
-        .push(
-      PageRouteBuilder(
-        settings: const RouteSettings(name: '/adhan_alarm'),
-        opaque: true,
-        barrierDismissible: false,
-        pageBuilder: (context, animation, secondaryAnimation) {
-          return AdhanFullScreenAlarm(
-            prayerName: normalized.nameEn,
-            prayerNameAr: normalized.nameAr,
-            prayerTime: prayerTime,
-            prayerId: prayerId,
-          );
-        },
-        transitionsBuilder: (context, animation, secondaryAnimation, child) {
-          return FadeTransition(opacity: animation, child: child);
-        },
-        transitionDuration: const Duration(milliseconds: 300),
-      ),
-    )
-        .then((_) {
+    final route = PageRouteBuilder<void>(
+      settings: const RouteSettings(name: '/adhan_alarm'),
+      opaque: true,
+      barrierDismissible: false,
+      pageBuilder: (context, animation, secondaryAnimation) {
+        return AdhanFullScreenAlarm(
+          prayerName: normalized.nameEn,
+          prayerNameAr: normalized.nameAr,
+          prayerTime: prayerTime,
+          prayerId: prayerId,
+        );
+      },
+      transitionsBuilder: (context, animation, secondaryAnimation, child) {
+        return FadeTransition(opacity: animation, child: child);
+      },
+      transitionDuration: const Duration(milliseconds: 250),
+    );
+    _activeRoute = route;
+
+    Navigator.of(targetCtx, rootNavigator: true).push(route).then((_) {
+      if (_activeRoute == route) {
+        _activeRoute = null;
+      }
       _routeActive = false;
       AdhanAlarmService().isFullScreenAlarmShowing = false;
     });
   }
 
-  /// Closes any currently displaying full-screen Adhan overlay cleanly.
+  static void _removeRouteSafely(Route<dynamic>? route, [BuildContext? fallbackCtx]) {
+    if (route == null || !route.isActive) return;
+    final nav = route.navigator ??
+        (fallbackCtx != null
+            ? Navigator.of(fallbackCtx, rootNavigator: true)
+            : rootNavigatorKey.currentState);
+    if (nav == null) return;
+    try {
+      if (route.isCurrent) {
+        nav.pop();
+      } else {
+        nav.removeRoute(route);
+      }
+    } catch (_) {}
+  }
+
+  /// Closes any currently displaying full-screen Adhan overlay cleanly without
+  /// touching unrelated routes on the user's navigation stack.
   static void dismissCurrent([BuildContext? context]) {
     _routeActive = false;
-    AdhanAlarmService().stopAlarmSound();
-    final ctx = context ?? rootNavigatorKey.currentContext;
-    if (ctx == null) return;
-    try {
-      final rootNav = Navigator.of(ctx, rootNavigator: true);
-      if (rootNav.canPop()) {
-        rootNav.pop();
-        return;
-      }
-    } catch (_) {}
-    try {
-      if (Navigator.of(ctx).canPop()) {
-        Navigator.of(ctx).pop();
-        return;
-      }
-    } catch (_) {}
-    try {
-      ctx.go('/today');
-    } catch (_) {}
+    AdhanAlarmService().isFullScreenAlarmShowing = false;
+    unawaited(AdhanAlarmService().stopAlarmSound());
+
+    final route = _activeRoute;
+    _activeRoute = null;
+    if (route != null) {
+      // Root cause: previously called rootNav.pop() blindly, which either failed
+      // to dismiss AdhanFullScreenAlarm when a dialog sat on top of it, or popped
+      // an unrelated user screen if the Adhan route was already closed.
+      _removeRouteSafely(route, context);
+    }
   }
 
   @override
@@ -120,6 +136,15 @@ class _AdhanFullScreenAlarmState extends State<AdhanFullScreenAlarm>
     with TickerProviderStateMixin {
   late final AnimationController _pulseController;
   bool _isDismissing = false;
+  bool _isAudioMuted = false;
+
+  String? get _prayerCode =>
+      AdhanAlarmService.canonicalPrayerCode(widget.prayerId ?? widget.prayerName);
+
+  bool get _isFajr => _prayerCode == 'fajr';
+
+  bool get _useFajrChallenge =>
+      _isFajr && AdhanAlarmService().fajrAlarmEnabled;
 
   @override
   void initState() {
@@ -129,12 +154,22 @@ class _AdhanFullScreenAlarmState extends State<AdhanFullScreenAlarm>
       duration: const Duration(milliseconds: 1200),
     )..repeat(reverse: true);
 
-    AdhanAlarmService().startAlarmSound();
+    AdhanAlarmService().onDismissOverlayRequested = _dismissFromExternalEvent;
+    AdhanAlarmService().startAlarmSound(
+      isFajr: _isFajr,
+      prayerCode: _prayerCode,
+    );
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
   }
 
   @override
   void dispose() {
+    if (AdhanAlarmService().onDismissOverlayRequested == _dismissFromExternalEvent) {
+      AdhanAlarmService().onDismissOverlayRequested = null;
+    }
+    if (!_isDismissing && AdhanAlarmService().isAlarmRinging) {
+      unawaited(AdhanAlarmService().stopAlarmSound());
+    }
     AdhanFullScreenAlarm._routeActive = false;
     AdhanAlarmService().isFullScreenAlarmShowing = false;
     _pulseController.dispose();
@@ -142,81 +177,72 @@ class _AdhanFullScreenAlarmState extends State<AdhanFullScreenAlarm>
     super.dispose();
   }
 
-  bool get _isFajr =>
-      AdhanAlarmService.canonicalPrayerCode(widget.prayerId ?? widget.prayerName) ==
-      'fajr';
+  void _dismissFromExternalEvent() {
+    if (!mounted || _isDismissing) return;
+    _isDismissing = true;
+    final selfRoute = ModalRoute.of(context);
+    if (AdhanFullScreenAlarm._activeRoute == selfRoute) {
+      AdhanFullScreenAlarm._activeRoute = null;
+    }
+    AdhanFullScreenAlarm._routeActive = false;
+    AdhanAlarmService().isFullScreenAlarmShowing = false;
+    AdhanFullScreenAlarm._removeRouteSafely(selfRoute, context);
+  }
 
-  Future<void> _dismiss({bool scheduleFajrAwakeCheck = false}) async {
+  void _silenceSound() {
+    if (_isAudioMuted) return;
+    HapticFeedback.lightImpact();
+    setState(() => _isAudioMuted = true);
+    unawaited(AdhanAlarmService().stopAlarmSound());
+  }
+
+  Future<void> _dismiss({bool snoozeFajr = false}) async {
     if (_isDismissing) return;
     _isDismissing = true;
     HapticFeedback.lightImpact();
 
+    final selfRoute = ModalRoute.of(context);
+    if (AdhanFullScreenAlarm._activeRoute == selfRoute) {
+      AdhanFullScreenAlarm._activeRoute = null;
+    }
     AdhanFullScreenAlarm._routeActive = false;
-    unawaited(AdhanAlarmService().dismissAdhan(
-      prayerName: widget.prayerName,
-      prayerId: widget.prayerId,
-      scheduleFajrAwakeCheck: scheduleFajrAwakeCheck,
-    ));
+
+    if (snoozeFajr) {
+      unawaited(AdhanAlarmService().snoozeFajrAlarm());
+    } else {
+      unawaited(AdhanAlarmService().dismissAdhan(
+        prayerName: widget.prayerName,
+        prayerId: widget.prayerId,
+      ));
+    }
 
     if (!mounted) return;
-    try {
-      final rootNav = Navigator.of(context, rootNavigator: true);
-      if (rootNav.canPop()) {
-        rootNav.pop();
-        return;
-      }
-    } catch (_) {}
-    try {
-      if (Navigator.of(context).canPop()) {
-        Navigator.of(context).pop();
-        return;
-      }
-    } catch (_) {}
-    try {
-      context.go('/today');
-    } catch (_) {
-      try {
-        rootNavigatorKey.currentContext?.go('/today');
-      } catch (_) {}
-    }
+    // Root cause: when the user was inside the app, awaiting DB/notification work
+    // or popping blindly via rootNav.pop() could leave the prayer screen visible.
+    // Remove this exact route immediately.
+    AdhanFullScreenAlarm._removeRouteSafely(selfRoute, context);
   }
 
   Future<void> _dismissAndMarkDone() async {
     HapticFeedback.mediumImpact();
-    final targetId = widget.prayerId ??
-        AdhanAlarmService.canonicalPrayerCode(widget.prayerName);
+    final targetId = widget.prayerId ?? _prayerCode;
+    // Optimistic UI: stop sound & close the overlay immediately so the user
+    // never sees the prayer screen freeze while SQLite/alarms update.
+    await _dismiss();
     if (targetId != null && targetId.isNotEmpty) {
-      await PrayerTimeService().togglePrayer(targetId, true);
+      unawaited(PrayerTimeService().togglePrayer(targetId, true));
     }
-    await _dismiss(scheduleFajrAwakeCheck: false);
   }
 
-  void _openFajrWakeUpChallenge({required bool markDoneOnComplete}) {
+  void _openFajrWakeUpCheck() {
     showDialog<void>(
       context: context,
-      barrierDismissible: false,
+      barrierDismissible: true,
       builder: (_) => FajrAlarmDialog(
-        showFollowupNotice: !markDoneOnComplete,
-        onAlarmDismissed: () {
-          if (markDoneOnComplete) {
-            unawaited(_dismissAndMarkDone());
-          } else {
-            unawaited(_dismiss(scheduleFajrAwakeCheck: true));
-          }
-        },
+        onAlarmDismissed: () => unawaited(_dismiss()),
+        onSnooze: () => unawaited(_dismiss(snoozeFajr: true)),
       ),
     );
-  }
-
-  Future<void> _handleMarkDone() async {
-    // Root cause: Fajr previously allowed bypassing the arithmetic challenge via
-    // a 1-tap confirmation dialog under Mark as Prayed. Require completing the
-    // full wake-up challenge before dismissing Fajr in all paths.
-    if (_isFajr) {
-      _openFajrWakeUpChallenge(markDoneOnComplete: true);
-      return;
-    }
-    await _dismissAndMarkDone();
   }
 
   @override
@@ -230,9 +256,11 @@ class _AdhanFullScreenAlarmState extends State<AdhanFullScreenAlarm>
     final displayName = isArabic ? meta.nameAr : meta.nameEn;
 
     return PopScope(
-      canPop: !_isFajr,
+      canPop: !_useFajrChallenge,
       onPopInvokedWithResult: (didPop, _) {
-        if (didPop && !_isFajr) {
+        if (didPop && !_isDismissing) {
+          _isDismissing = true;
+          AdhanFullScreenAlarm._activeRoute = null;
           AdhanFullScreenAlarm._routeActive = false;
           unawaited(AdhanAlarmService().dismissAdhan(
             prayerName: meta.nameEn,
@@ -263,118 +291,93 @@ class _AdhanFullScreenAlarmState extends State<AdhanFullScreenAlarm>
               },
             ),
             SafeArea(
-              child: Center(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 28),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      const Spacer(flex: 2),
-                      AdhanPrayerEmblem(
-                        animation: _pulseController,
-                        icon: meta.icon,
-                        accent: meta.accent,
-                      ),
-                      const SizedBox(height: 28),
-                      Text(
-                        isArabic ? 'حان وقت الصلاة' : 'PRAYER TIME',
-                        style: AxisFonts.spaceGrotesk(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: isArabic ? 0 : 2.8,
-                          color: meta.accent.withValues(alpha: 0.85),
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        displayName,
-                        style: AxisFonts.spaceGrotesk(
-                          fontSize: 42,
-                          fontWeight: FontWeight.bold,
-                          color: AxisColors.textHigh,
-                          letterSpacing: isArabic ? 0 : 1.5,
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 22,
-                          vertical: 8,
-                        ),
-                        decoration: BoxDecoration(
-                          color: meta.accent.withValues(alpha: 0.12),
-                          borderRadius: BorderRadius.circular(24),
-                          border: Border.all(
-                            color: meta.accent.withValues(alpha: 0.35),
-                            width: 1.5,
+              child: Column(
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.end,
+                      children: [
+                        IconButton(
+                          key: const ValueKey('adhan_mute_sound_button'),
+                          tooltip: isArabic ? 'كتم الصوت' : 'Silence sound',
+                          onPressed: _isAudioMuted ? null : _silenceSound,
+                          icon: Icon(
+                            _isAudioMuted
+                                ? Icons.volume_off_rounded
+                                : Icons.volume_up_rounded,
+                            color: _isAudioMuted
+                                ? AxisColors.textDim
+                                : AxisColors.textMuted,
                           ),
                         ),
-                        child: Text(
-                          widget.prayerTime,
-                          textDirection: TextDirection.ltr,
-                          style: AxisFonts.jetBrainsMono(
-                            fontSize: 26,
-                            fontWeight: FontWeight.w700,
-                            color: meta.accent,
+                        if (!_useFajrChallenge)
+                          IconButton(
+                            key: const ValueKey('adhan_top_close_button'),
+                            tooltip: isArabic ? 'إغلاق' : 'Close',
+                            onPressed: () => _dismiss(),
+                            icon: const Icon(
+                              Icons.close_rounded,
+                              color: AxisColors.textMuted,
+                            ),
                           ),
-                        ),
-                      ),
-                      const SizedBox(height: 20),
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 12),
-                        child: Text(
-                          isArabic
-                              ? 'حَافِظُوا عَلَى الصَّلَوَاتِ وَالصَّلَاةِ الْوُسْطَىٰ'
-                              : 'Guard strictly your prayers,\nespecially the middle prayer.',
-                          textAlign: TextAlign.center,
-                          style: AxisFonts.getFont(
-                            'Geist',
-                            fontSize: 13,
-                            color: AxisColors.textMuted,
-                            height: 1.5,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-                      Text(
-                        isArabic ? '— سورة البقرة ٢٣٨' : '— Al-Baqarah 2:238',
-                        style: AxisFonts.getFont(
-                          'Geist',
-                          fontSize: 11,
-                          color: meta.accent.withValues(alpha: 0.6),
-                        ),
-                      ),
-                      const Spacer(flex: 3),
-                      AdhanPrimaryActionButton(
-                        isFajr: _isFajr,
-                        isArabic: isArabic,
-                        accent: meta.accent,
-                        onFajrChallenge: () =>
-                            _openFajrWakeUpChallenge(markDoneOnComplete: false),
-                        onDismiss: () => _dismiss(),
-                      ),
-                      const SizedBox(height: 12),
-                      TextButton.icon(
-                        onPressed: _handleMarkDone,
-                        icon: Icon(
-                          Icons.check_circle_rounded,
-                          size: 18,
-                          color: AxisColors.success.withValues(alpha: 0.9),
-                        ),
-                        label: Text(
-                          isArabic ? 'تم — تمت الصلاة' : 'Mark as Prayed',
-                          style: AxisFonts.getFont(
-                            'Geist',
-                            fontSize: 14,
-                            color: AxisColors.success.withValues(alpha: 0.9),
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ),
-                      const Spacer(),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
+                  Expanded(
+                    child: Center(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 28),
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            const Spacer(flex: 2),
+                            AdhanPrayerEmblem(
+                              animation: _pulseController,
+                              icon: meta.icon,
+                              accent: meta.accent,
+                            ),
+                            const SizedBox(height: 28),
+                            AdhanPrayerBodyDetails(
+                              isArabic: isArabic,
+                              displayName: displayName,
+                              prayerTime: widget.prayerTime,
+                              accent: meta.accent,
+                            ),
+                            const Spacer(flex: 3),
+                            AdhanPrimaryActionButton(
+                              useFajrChallenge: _useFajrChallenge,
+                              isArabic: isArabic,
+                              accent: meta.accent,
+                              onFajrChallenge: _openFajrWakeUpCheck,
+                              onFajrSnooze: () => _dismiss(snoozeFajr: true),
+                              onDismiss: () => _dismiss(),
+                            ),
+                            const SizedBox(height: 12),
+                            TextButton.icon(
+                              onPressed: _dismissAndMarkDone,
+                              icon: Icon(
+                                Icons.check_circle_rounded,
+                                size: 18,
+                                color: AxisColors.success.withValues(alpha: 0.9),
+                              ),
+                              label: Text(
+                                isArabic ? 'تم — تمت الصلاة' : 'Mark as Prayed',
+                                style: AxisFonts.getFont(
+                                  'Geist',
+                                  fontSize: 14,
+                                  color: AxisColors.success.withValues(alpha: 0.9),
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                            const Spacer(),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
           ],

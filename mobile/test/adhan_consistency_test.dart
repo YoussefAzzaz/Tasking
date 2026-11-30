@@ -97,12 +97,47 @@ void main() {
       expect(ishaFromId.accent, ishaCanonical.accent);
     });
 
-    test('FajrChallengeEngine generates 3 valid escalating stages with positive answers', () {
+    test('Alafasy Adhan MP3 is trimmed to <= 30s and synced between assets and res/raw', () {
+      final assetFile = File('assets/audio/adhan_alafasy.mp3');
+      final rawFile = File('android/app/src/main/res/raw/res_adhan_alafasy.mp3');
+      expect(assetFile.existsSync(), isTrue);
+      expect(rawFile.existsSync(), isTrue);
+
+      final assetBytes = assetFile.readAsBytesSync();
+      final rawBytes = rawFile.readAsBytesSync();
+      expect(assetBytes, equals(rawBytes),
+          reason: 'Flutter asset and Android res/raw Alafasy Adhan must stay identical');
+      // At 128 kbps (~16 KB/s), <= 30s is <= 500 KB (was ~2.97 MB for full 3m05s Adhan)
+      expect(assetBytes.length, greaterThan(150 * 1024));
+      expect(assetBytes.length, lessThan(500 * 1024));
+    });
+
+    test('daytime prayers never loop audio and Fajr respects fajrAlarmEnabled', () {
+      expect(
+        AdhanAlarmService.shouldLoopAudio(isFajr: false, fajrAlarmEnabled: true),
+        isFalse,
+      );
+      expect(
+        AdhanAlarmService.shouldLoopAudio(isFajr: false, fajrAlarmEnabled: false),
+        isFalse,
+      );
+      expect(
+        AdhanAlarmService.shouldLoopAudio(isFajr: true, fajrAlarmEnabled: false),
+        isFalse,
+      );
+      expect(
+        AdhanAlarmService.shouldLoopAudio(isFajr: true, fajrAlarmEnabled: true),
+        isTrue,
+      );
+    });
+
+    test('FajrChallengeEngine generates a gentle valid arithmetic problem with positive answer', () {
       final engine = FajrChallengeEngine(random: Random(123));
-      for (int r = 0; r < FajrChallengeEngine.totalMathRounds; r++) {
-        final p = engine.generateProblem(roundIndex: r);
-        expect(p.roundIndex, r);
+      expect(FajrChallengeEngine.totalMathRounds, 1);
+      for (int i = 0; i < 20; i++) {
+        final p = engine.generateProblem();
         expect(p.expectedAnswer, greaterThan(0));
+        expect(p.timeLimitSeconds, 0);
         expect(engine.isAnswerCorrect(p, '${p.expectedAnswer}'), isTrue);
         expect(engine.isAnswerCorrect(p, '${p.expectedAnswer + 1}'), isFalse);
       }

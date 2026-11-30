@@ -48,9 +48,17 @@ class AdhanAlarmService {
   bool _fajrAlarmEnabled = true;
   bool _adhanPermissionsPrompted = false;
   AudioPlayer? _alarmPlayer;
+  StreamSubscription<void>? _alarmPlayerCompleteSub;
   Timer? _vibrationTimer;
   bool _isAlarmRinging = false;
   bool _isModalShowing = false;
+  bool _activeAlarmIsFajr = false;
+  String? _activePrayerCode;
+
+  /// Optional callback invoked when the active full-screen Adhan overlay
+  /// should close automatically (e.g. non-Fajr Adhan finished playing or
+  /// the prayer was dismissed/completed from another path).
+  VoidCallback? onDismissOverlayRequested;
 
   /// Guards against duplicate full-screen adhan overlays.
   bool isFullScreenAlarmShowing = false;
@@ -58,8 +66,8 @@ class AdhanAlarmService {
   bool get isLaunchingFullScreenAlarm => _isLaunchingFullScreenAlarm;
   bool _platformHandlerRegistered = false;
   static final Set<String> _inMemoryDismissedAdhans = <String>{};
-  static int _fajrAwakeFollowupCount = 0;
-  static String _fajrAwakeFollowupDate = '';
+  static int _fajrSnoozeCount = 0;
+  static String _fajrSnoozeDate = '';
   Map<String, String>? _activeAdhanInfo;
   Map<String, String>? get activeAdhanInfo => _activeAdhanInfo;
 
@@ -287,24 +295,39 @@ class AdhanAlarmService {
   }
 
   /// Explicitly dismisses the active adhan for a prayer and stops all sound & vibration.
-  /// When [scheduleFajrAwakeCheck] is true for Fajr (dismissed via challenge without yet
-  /// marking Fajr prayed), schedules a 3-minute anti-fall-back-asleep follow-up check.
+  /// Root cause: previously auto-scheduled forced 3-minute Fajr follow-up alarms
+  /// even after the user completed the challenge, and did not persist dismissal
+  /// natively so late-arriving AlarmClock/notification broadcasts could re-trigger it.
   Future<void> dismissAdhan({
     String? prayerName,
     String? prayerId,
     bool scheduleFajrAwakeCheck = false,
   }) async {
-    // Root cause: clearing isFullScreenAlarmShowing before _activeAdhanInfo caused
-    // AppShell.build() to immediately push a second AdhanFullScreenAlarm while popping.
-    // Clear both flags synchronously before awaiting DB/platform cleanup.
+    // Clear active state synchronously before any awaits so AppShell/triggers
+    // cannot push a duplicate AdhanFullScreenAlarm while popping.
     _activeAdhanInfo = null;
     isFullScreenAlarmShowing = false;
     _isLaunchingFullScreenAlarm = false;
+    _isAlarmRinging = false;
+    _activeAlarmIsFajr = false;
+    _activePrayerCode = null;
 
     final lookup = (prayerId != null && prayerId.isNotEmpty)
         ? prayerId
         : (prayerName ?? 'fajr');
     final code = canonicalPrayerCode(lookup);
+    if (code != null) {
+      final todayStr = DateFormat('yyyy-MM-dd').format(DateTime.now());
+      _inMemoryDismissedAdhans.add('${todayStr}_$code');
+      if (isSupportedPlatform && defaultTargetPlatform == TargetPlatform.android) {
+        try {
+          await _platformChannel.invokeMethod<bool>('markNativeAdhanDismissed', {
+            'prayerCode': code,
+          });
+        } catch (_) {}
+      }
+    }
+
     await markAdhanDismissedToday(lookup);
     await stopAlarmSound();
 
@@ -317,19 +340,29 @@ class AdhanAlarmService {
     }
   }
 
-  /// Schedules a 3-minute follow-up wake-up check after Fajr dismissal (max 2 follow-ups/day)
-  /// so users who fall back asleep after solving the quiz are woken again until Fajr is marked prayed.
-  Future<void> scheduleFajrAwakeFollowup({
-    Duration delay = const Duration(minutes: 3),
+  /// User-initiated gentle Fajr snooze (default 5 minutes, up to 3 snoozes/day).
+  /// Silences the alarm immediately and dismisses the current overlay so the
+  /// user has breathing room without being trapped by a strict challenge.
+  Future<void> snoozeFajrAlarm({
+    Duration delay = const Duration(minutes: 5),
   }) async {
+    _activeAdhanInfo = null;
+    isFullScreenAlarmShowing = false;
+    _isLaunchingFullScreenAlarm = false;
+    _isAlarmRinging = false;
+    _activeAlarmIsFajr = false;
+    _activePrayerCode = null;
+
+    await stopAlarmSound();
     if (!isSupportedPlatform) return;
+
     final todayStr = DateFormat('yyyy-MM-dd').format(DateTime.now());
-    if (_fajrAwakeFollowupDate != todayStr) {
-      _fajrAwakeFollowupDate = todayStr;
-      _fajrAwakeFollowupCount = 0;
+    if (_fajrSnoozeDate != todayStr) {
+      _fajrSnoozeDate = todayStr;
+      _fajrSnoozeCount = 0;
     }
-    if (_fajrAwakeFollowupCount >= 2) return;
-    _fajrAwakeFollowupCount++;
+    if (_fajrSnoozeCount >= 3) return;
+    _fajrSnoozeCount++;
 
     final triggerTime = DateTime.now().add(delay);
     final formattedTime = DateFormat('hh:mm a', 'en_US').format(triggerTime);
@@ -345,22 +378,34 @@ class AdhanAlarmService {
         content: NotificationContent(
           id: NotificationIds.fajrAwakeFollowup,
           channelKey: channelKey,
-          title: 'Fajr Awake Verification',
-          body: 'Confirm you are still awake for Fajr. Mark Fajr as prayed to stop follow-ups.',
+          title: 'Fajr Reminder',
+          body: 'Time to wake up for Fajr ($formattedTime).',
           notificationLayout: NotificationLayout.Default,
           category: NotificationCategory.Alarm,
           wakeUpScreen: true,
           fullScreenIntent: true,
-          autoDismissible: false,
-          locked: true,
+          autoDismissible: true,
+          locked: false,
           payload: {
-            'type': 'fajr_awake_check',
-            'prayer_id': 'fajr_awake_check',
+            'type': 'fajr_snooze',
+            'prayer_id': 'fajr_snooze',
             'prayer_name': 'Fajr',
             'prayer_name_ar': 'الفجر',
             'prayer_time': formattedTime,
           },
         ),
+        actionButtons: [
+          NotificationActionButton(
+            key: 'SNOOZE_FAJR',
+            label: 'Snooze 5m',
+            actionType: ActionType.Default,
+          ),
+          NotificationActionButton(
+            key: 'MARK_DONE',
+            label: 'Mark as Prayed',
+            actionType: ActionType.Default,
+          ),
+        ],
         schedule: NotificationCalendar(
           year: triggerTime.year,
           month: triggerTime.month,
@@ -379,13 +424,19 @@ class AdhanAlarmService {
         requestCode: NotificationIds.fajrAwakeNativeAlarm,
         triggerTime: triggerTime,
         prayerName: 'Fajr',
-        prayerId: 'fajr_awake_check',
+        prayerId: 'fajr_snooze',
         prayerTime: formattedTime,
       );
     } catch (e) {
-      debugPrint('[AdhanAlarmService] scheduleFajrAwakeFollowup error: $e');
+      debugPrint('[AdhanAlarmService] snoozeFajrAlarm error: $e');
     }
   }
+
+  /// Backward-compatible alias that schedules a gentle user-initiated Fajr snooze.
+  Future<void> scheduleFajrAwakeFollowup({
+    Duration delay = const Duration(minutes: 5),
+  }) =>
+      snoozeFajrAlarm(delay: delay);
 
   /// Cancels any pending 3-minute Fajr anti-sleep follow-up check.
   Future<void> cancelFajrAwakeFollowup() async {
@@ -414,6 +465,7 @@ class AdhanAlarmService {
     try {
       await _loadAlarmSettingsFromDb();
       if (isDone) {
+        await markAdhanDismissedToday(prayerCodeOrId);
         await AwesomeNotifications().cancel(notifId);
         await AwesomeNotifications().cancelSchedule(notifId);
         await AwesomeNotifications().dismiss(notifId);
@@ -424,8 +476,9 @@ class AdhanAlarmService {
           await AwesomeNotifications().dismiss(NotificationIds.fajrLegacyWakeup);
           await cancelFajrAwakeFollowup();
         }
-        if (_isAlarmRinging || sortOrder == 1) {
+        if (_isAlarmRinging || isFullScreenAlarmShowing || sortOrder == 1) {
           await stopAlarmSound();
+          onDismissOverlayRequested?.call();
         }
         // Roll forward to tomorrow's prayer time for this slot so tomorrow stays scheduled.
         if (_adhanNotificationsEnabled || (_fajrAlarmEnabled && sortOrder == 1)) {
@@ -434,6 +487,18 @@ class AdhanAlarmService {
           await scheduleAllPrayers(todayPrayers);
         }
       } else {
+        final code = canonicalPrayerCode(prayerCodeOrId);
+        if (code != null) {
+          final todayStr = DateFormat('yyyy-MM-dd').format(DateTime.now());
+          _inMemoryDismissedAdhans.remove('${todayStr}_$code');
+          if (defaultTargetPlatform == TargetPlatform.android) {
+            try {
+              await _platformChannel.invokeMethod<bool>('clearNativeAdhanDismissed', {
+                'prayerCode': code,
+              });
+            } catch (_) {}
+          }
+        }
         final prayers =
             await PrayerTimeService().calculatePrayersForDate(DateTime.now());
         await scheduleAllPrayers(prayers);
@@ -479,18 +544,26 @@ class AdhanAlarmService {
     }
     _platformHandlerRegistered = true;
     _platformChannel.setMethodCallHandler((call) async {
+      if (call.method == 'onAdhanAudioCompleted') {
+        await _handleAudioPlaybackCompleted();
+        return;
+      }
       if (call.method == 'onAdhanTrigger') {
         final args = (call.arguments as Map?)?.cast<dynamic, dynamic>();
         if (args != null) {
           final rawName = (args['prayerName'] as String?) ?? 'Prayer';
           final rawId = args['prayerId'] as String?;
           final prayerTime = args['prayerTime'] as String?;
-          final isAwakeCheck = rawId == 'fajr_awake_check';
-          final prayerName = isAwakeCheck ? 'Fajr' : canonicalPrayerName(rawId?.isNotEmpty == true ? rawId! : rawName);
-          final prayerId = isAwakeCheck ? 'fajr' : rawId;
+          final isSnoozeOrFollowup =
+              rawId == 'fajr_awake_check' || rawId == 'fajr_snooze';
+          final prayerName = isSnoozeOrFollowup
+              ? 'Fajr'
+              : canonicalPrayerName(rawId?.isNotEmpty == true ? rawId! : rawName);
+          final prayerId = isSnoozeOrFollowup ? 'fajr' : rawId;
           final lookup = (prayerId != null && prayerId.isNotEmpty) ? prayerId : prayerName;
           final alreadyCompleted = await isPrayerCompletedToday(lookup);
-          final alreadyDismissed = !isAwakeCheck && await isAdhanHandledOrDismissedToday(lookup);
+          final alreadyDismissed =
+              !isSnoozeOrFollowup && await isAdhanHandledOrDismissedToday(lookup);
           if (alreadyCompleted || alreadyDismissed) {
             debugPrint('[AdhanAlarmService] Bypassing onAdhanTrigger: already handled/dismissed today ($lookup).');
             await stopAlarmSound();
@@ -500,11 +573,39 @@ class AdhanAlarmService {
             prayerName: prayerName,
             prayerId: (prayerId != null && prayerId.isNotEmpty) ? prayerId : null,
             prayerTime: (prayerTime != null && prayerTime.isNotEmpty) ? prayerTime : null,
-            bypassDismissedCheck: isAwakeCheck,
+            bypassDismissedCheck: isSnoozeOrFollowup,
           );
         }
       }
     });
+  }
+
+  /// Handles natural end of Adhan audio playback (non-looping daytime prayers
+  /// or max-cap completion on Fajr). For daytime prayers, marks today's Adhan
+  /// handled and auto-dismisses the overlay so it does not stay stuck when the
+  /// user is inside the app.
+  Future<void> _handleAudioPlaybackCompleted() async {
+    final wasFajr = _activeAlarmIsFajr;
+    final prayerCode = _activePrayerCode;
+    _isAlarmRinging = false;
+    _activeAlarmIsFajr = false;
+    _activePrayerCode = null;
+    if (!wasFajr) {
+      if (prayerCode != null && prayerCode.isNotEmpty) {
+        await markAdhanDismissedToday(prayerCode);
+        if (isSupportedPlatform && defaultTargetPlatform == TargetPlatform.android) {
+          try {
+            await _platformChannel.invokeMethod<bool>('markNativeAdhanDismissed', {
+              'prayerCode': prayerCode,
+            });
+          } catch (_) {}
+        }
+      }
+      isFullScreenAlarmShowing = false;
+      _isLaunchingFullScreenAlarm = false;
+      _activeAdhanInfo = null;
+      onDismissOverlayRequested?.call();
+    }
   }
 
   /// Checks whether current time has passed the scheduled prayer time
@@ -551,18 +652,22 @@ class AdhanAlarmService {
         final rawName = payload['prayerName'] ?? 'Prayer';
         final rawId = payload['prayerId'];
         final prayerTime = payload['prayerTime'];
-        final isAwakeCheck = rawId == 'fajr_awake_check';
-        final prayerName = isAwakeCheck ? 'Fajr' : canonicalPrayerName(rawId?.isNotEmpty == true ? rawId! : rawName);
-        final prayerId = isAwakeCheck ? 'fajr' : rawId;
+        final isSnoozeOrFollowup =
+            rawId == 'fajr_awake_check' || rawId == 'fajr_snooze';
+        final prayerName = isSnoozeOrFollowup
+            ? 'Fajr'
+            : canonicalPrayerName(rawId?.isNotEmpty == true ? rawId! : rawName);
+        final prayerId = isSnoozeOrFollowup ? 'fajr' : rawId;
         final lookup = (prayerId != null && prayerId.isNotEmpty) ? prayerId : prayerName;
         final alreadyCompleted = await isPrayerCompletedToday(lookup);
-        final alreadyDismissed = !isAwakeCheck && await isAdhanHandledOrDismissedToday(lookup);
+        final alreadyDismissed =
+            !isSnoozeOrFollowup && await isAdhanHandledOrDismissedToday(lookup);
         if (alreadyCompleted || alreadyDismissed) {
           debugPrint('[AdhanAlarmService] Bypassing pending native adhan launch: already handled/dismissed today ($lookup).');
           await stopAlarmSound();
           return;
         }
-        if (!isAwakeCheck && isAfterAdhanTime(prayerTime: prayerTime, prayerName: prayerName)) {
+        if (!isSnoozeOrFollowup && isAfterAdhanTime(prayerTime: prayerTime, prayerName: prayerName)) {
           debugPrint('[AdhanAlarmService] Bypassing pending native adhan launch: current time is after adhan time ($prayerTime).');
           await stopAlarmSound();
           return;
@@ -571,7 +676,7 @@ class AdhanAlarmService {
           prayerName: prayerName,
           prayerId: (prayerId != null && prayerId.isNotEmpty) ? prayerId : null,
           prayerTime: (prayerTime != null && prayerTime.isNotEmpty) ? prayerTime : null,
-          bypassDismissedCheck: isAwakeCheck,
+          bypassDismissedCheck: isSnoozeOrFollowup,
         );
       }
     } catch (_) {}
@@ -1064,16 +1169,16 @@ class AdhanAlarmService {
         content: NotificationContent(
           id: notifId,
           channelKey: targetChannel,
-          title: isFajr ? 'Fajr Wake-Up Adhan' : 'Adhan: ${prayer.name}',
+          title: isFajr ? 'Fajr Adhan' : 'Adhan: ${prayer.name}',
           body: isFajr
-              ? 'Prayer is better than sleep. Complete the wake-up verification to stop the alarm.'
+              ? 'Prayer is better than sleep (${prayer.formattedTime}).'
               : 'It is now time for ${prayer.name} (${prayer.formattedTime}).',
           notificationLayout: NotificationLayout.Default,
           category: NotificationCategory.Alarm,
           wakeUpScreen: true,
           fullScreenIntent: true,
-          autoDismissible: false,
-          locked: true,
+          autoDismissible: true,
+          locked: false,
           payload: {
             'type': isFajr ? 'fajr_alarm' : 'adhan',
             'prayer_id': prayer.id,
@@ -1084,8 +1189,8 @@ class AdhanAlarmService {
         ),
         actionButtons: [
           NotificationActionButton(
-            key: isFajr ? 'WAKE_UP_CHALLENGE' : 'DISMISS_ADHAN',
-            label: isFajr ? 'Wake Up Challenge' : 'Dismiss',
+            key: isFajr ? 'SNOOZE_FAJR' : 'DISMISS_ADHAN',
+            label: isFajr ? 'Snooze 5m' : 'Dismiss',
             actionType: ActionType.Default,
           ),
           NotificationActionButton(
@@ -1121,9 +1226,28 @@ class AdhanAlarmService {
     }
   }
 
+  /// Determines whether the alarm sound should loop (Fajr wake-up only; daytime prayers play once).
+  static bool shouldLoopAudio({
+    required bool isFajr,
+    required bool fajrAlarmEnabled,
+  }) =>
+      isFajr && fajrAlarmEnabled;
+
   /// Starts Adhan alarm audio playback using the native Android alarm audio controller
   /// (locked at max STREAM_ALARM volume with anti-ducking watchdog), with Flutter AudioPlayer fallback.
-  Future<void> startAlarmSound() async {
+  /// Daytime prayers play once (non-looping); Fajr loops up to the native 2-minute safety cap
+  /// only when the Fajr wake-up alarm setting is enabled.
+  Future<void> startAlarmSound({
+    bool isFajr = false,
+    String? prayerCode,
+  }) async {
+    final shouldLoop = shouldLoopAudio(
+      isFajr: isFajr,
+      fajrAlarmEnabled: _fajrAlarmEnabled,
+    );
+    _activeAlarmIsFajr = isFajr;
+    _activePrayerCode = prayerCode ?? (isFajr ? 'fajr' : _activePrayerCode);
+
     if (_isAlarmRinging) {
       if (isSupportedPlatform && defaultTargetPlatform == TargetPlatform.android) {
         try {
@@ -1136,8 +1260,8 @@ class AdhanAlarmService {
 
     try {
       // Root cause: Dismiss active OS notification tray entries BEFORE starting the
-      // looping alarm player so AwesomeNotifications' channel sound cannot compete for
-      // audio focus and duck the Adhan down to low volume on daytime prayers.
+      // alarm player so AwesomeNotifications' channel sound cannot compete for
+      // audio focus or keep playing after the user stops/dismisses the Adhan.
       // Use dismiss() — NEVER cancel() — so future scheduled prayer notifications stay intact.
       if (isSupportedPlatform) {
         for (int i = 1; i <= 5; i++) {
@@ -1158,7 +1282,7 @@ class AdhanAlarmService {
       if (!_isAlarmRinging) return;
 
       // Primary path on Android: native AdhanAudioController forces STREAM_ALARM to max
-      // every 500ms, ignores AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK, and applies LoudnessEnhancer.
+      // during playback, ignores ducking, plays once for daytime prayers, and applies LoudnessEnhancer.
       bool startedNatively = false;
       if (isSupportedPlatform && defaultTargetPlatform == TargetPlatform.android) {
         try {
@@ -1168,6 +1292,7 @@ class AdhanAlarmService {
             {
               'soundId': activeSound.id,
               'localFilePath': activeSound.localPath ?? '',
+              'loop': shouldLoop,
             },
           );
           startedNatively = started == true;
@@ -1199,7 +1324,15 @@ class AdhanAlarmService {
             options: const {AVAudioSessionOptions.duckOthers},
           ),
         ));
-        await _alarmPlayer!.setReleaseMode(ReleaseMode.loop);
+        await _alarmPlayer!.setReleaseMode(
+          shouldLoop ? ReleaseMode.loop : ReleaseMode.stop,
+        );
+        await _alarmPlayerCompleteSub?.cancel();
+        if (!shouldLoop) {
+          _alarmPlayerCompleteSub = _alarmPlayer!.onPlayerComplete.listen((_) {
+            unawaited(_handleAudioPlaybackCompleted());
+          });
+        }
         await _alarmPlayer!.setVolume(1.0);
         final source = AdhanSoundService().getActiveAudioSource();
         await _alarmPlayer!.play(source);
@@ -1224,8 +1357,12 @@ class AdhanAlarmService {
     isFullScreenAlarmShowing = false;
     _isLaunchingFullScreenAlarm = false;
     _activeAdhanInfo = null;
+    _activeAlarmIsFajr = false;
+    _activePrayerCode = null;
     _vibrationTimer?.cancel();
     _vibrationTimer = null;
+    await _alarmPlayerCompleteSub?.cancel();
+    _alarmPlayerCompleteSub = null;
 
     if (isSupportedPlatform && defaultTargetPlatform == TargetPlatform.android) {
       try {
@@ -1341,19 +1478,18 @@ class AdhanAlarmService {
       final nameAr = canonicalPrayerNameAr(normalizedName);
       final time = prayerTime ?? '';
 
-      _activeAdhanInfo = {
-        'prayerName': normalizedName,
-        'prayerNameAr': nameAr,
-        'prayerTime': time,
-        'prayerId': prayerId ?? '',
-      };
-
       final targetContext = context ?? rootNavigatorKey.currentContext;
       if (targetContext == null) {
-        // Root cause: previously the 150ms cold-boot retry timer called triggerAdhanFullScreen(),
-        // which immediately rejected it due to the 12-second _recentTriggers dedupe, causing
-        // cold-launched Dhuhr/Maghrib alarms to never open the screen. Retry _triggerAdhanIfPending
-        // directly once rootNavigatorKey mounts.
+        // Root cause: previously populated _activeAdhanInfo even when targetContext
+        // was already mounted, letting AppShell.build() race and push a duplicate
+        // AdhanFullScreenAlarm while markAdhanTriggeredToday() was awaiting.
+        // Only store _activeAdhanInfo during cold boot when rootNavigatorKey is null.
+        _activeAdhanInfo = {
+          'prayerName': normalizedName,
+          'prayerNameAr': nameAr,
+          'prayerTime': time,
+          'prayerId': prayerId ?? '',
+        };
         int attempts = 0;
         Timer.periodic(const Duration(milliseconds: 150), (timer) {
           attempts++;
@@ -1383,11 +1519,14 @@ class AdhanAlarmService {
       if (!targetContext.mounted) return;
 
       await markAdhanTriggeredToday(lookup);
+      if (!bypassDismissedCheck && await isAdhanHandledOrDismissedToday(lookup)) {
+        return;
+      }
       if (!targetContext.mounted || isFullScreenAlarmShowing) return;
 
       final code = canonicalPrayerCode(prayerId ?? normalizedName) ?? normalizedName.toLowerCase();
       _recentTriggers[code] = DateTime.now();
-      // Consume _activeAdhanInfo synchronously before pushing so AppShell/Splash never push a 2nd copy.
+      // Ensure _activeAdhanInfo is cleared before pushing so AppShell/Splash never push a 2nd copy.
       _activeAdhanInfo = null;
 
       AdhanFullScreenAlarm.show(
@@ -1440,25 +1579,23 @@ class AdhanAlarmService {
     if (!targetContext.mounted) return;
 
     _isModalShowing = true;
-    startAlarmSound();
+    startAlarmSound(isFajr: true, prayerCode: 'fajr');
 
-    // Root cause: barrierDismissible: true and PopScope(canPop: true) allowed half-asleep
-    // users to tap outside or press Back to silence the Fajr challenge without solving it.
     showDialog(
       context: targetContext,
-      barrierDismissible: false,
-      builder: (_) => PopScope(
-        canPop: false,
-        child: FajrAlarmDialog(
-          onAlarmDismissed: () async {
-            _isModalShowing = false;
-            await dismissAdhan(
-              prayerName: 'Fajr',
-              prayerId: 'fajr',
-              scheduleFajrAwakeCheck: true,
-            );
-          },
-        ),
+      barrierDismissible: true,
+      builder: (_) => FajrAlarmDialog(
+        onAlarmDismissed: () async {
+          _isModalShowing = false;
+          await dismissAdhan(
+            prayerName: 'Fajr',
+            prayerId: 'fajr',
+          );
+        },
+        onSnooze: () async {
+          _isModalShowing = false;
+          await snoozeFajrAlarm();
+        },
       ),
     ).then((_) {
       _isModalShowing = false;

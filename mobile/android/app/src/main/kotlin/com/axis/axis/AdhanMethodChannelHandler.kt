@@ -20,6 +20,7 @@ import io.flutter.plugin.common.MethodChannel
 internal class AdhanMethodChannelHandler(
     private val activity: Activity,
     private val onClearWakeFlags: () -> Unit,
+    private val onAudioCompleted: () -> Unit,
     private val onConsumePendingLaunch: () -> Map<String, String>?,
 ) : MethodChannel.MethodCallHandler {
 
@@ -83,15 +84,28 @@ internal class AdhanMethodChannelHandler(
             "startNativeAdhanAudio" -> {
                 val soundId = call.argument<String>("soundId")
                 val localFilePath = call.argument<String>("localFilePath")
+                val loop = call.argument<Boolean>("loop") ?: false
                 val started = AdhanAudioController.start(
                     context = appContext,
                     soundId = soundId,
                     localFilePath = localFilePath,
+                    loop = loop,
+                    onCompleted = onAudioCompleted,
                 )
                 result.success(started)
             }
             "stopNativeAdhanAudio" -> {
                 AdhanAudioController.stop(appContext)
+                result.success(true)
+            }
+            "markNativeAdhanDismissed" -> {
+                val prayerCode = call.argument<String>("prayerCode")
+                AdhanAlarmStore.markPrayerDismissedToday(appContext, prayerCode)
+                result.success(true)
+            }
+            "clearNativeAdhanDismissed" -> {
+                val prayerCode = call.argument<String>("prayerCode")
+                AdhanAlarmStore.clearPrayerDismissedToday(appContext, prayerCode)
                 result.success(true)
             }
             "enforceMaxAdhanVolume" -> {

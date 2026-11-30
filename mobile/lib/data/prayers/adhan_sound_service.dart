@@ -82,8 +82,8 @@ class AdhanSoundService {
       nameAr: 'الشيخ مشاري راشد العفاسي',
       muadhin: 'Mishary Rashid Alafasy (Maqam Hijaz)',
       muadhinAr: 'مشاري راشد العفاسي (مقام الحجاز)',
-      description: 'Heart-soothing authentic full Adhan in Maqam Hijaz',
-      descriptionAr: 'أذان كامل عذب ومرتل بمقام الحجاز محبب لقلوب الملايين',
+      description: 'Opening Takbeerat Adhan in Maqam Hijaz (~24s)',
+      descriptionAr: 'تكبيرات الأذان الأولى بصوت عذب بمقام الحجاز (٢٤ ثانية)',
       assetPath: 'assets/audio/adhan_alafasy.mp3',
       isBundled: true,
     ),
@@ -245,7 +245,7 @@ class AdhanSoundService {
       client.close(force: true);
 
       final rawBytes = bytesBuilder.toBytes();
-      final croppedBytes = sliceMp3Bytes(rawBytes, targetDuration: 45.0);
+      final croppedBytes = sliceMp3Bytes(rawBytes, targetDuration: 30.0);
 
       final audioDir = await AxisStorage.getAdhanSoundsDirectory();
 
@@ -289,9 +289,9 @@ class AdhanSoundService {
       await _previewPlayer!.setVolume(1.0);
       await _previewPlayer!.play(source);
 
-      // Auto-stop preview after 45 seconds
+      // Auto-stop preview after 30 seconds
       _previewTimer?.cancel();
-      _previewTimer = Timer(const Duration(seconds: 45), () {
+      _previewTimer = Timer(const Duration(seconds: 30), () {
         stopPreview();
       });
 
@@ -343,7 +343,7 @@ class AdhanSoundService {
 
       if (fileName.toLowerCase().endsWith('.mp3')) {
         final rawBytes = await File(originalPath).readAsBytes();
-        final croppedBytes = sliceMp3Bytes(rawBytes, targetDuration: 45.0);
+        final croppedBytes = sliceMp3Bytes(rawBytes, targetDuration: 30.0);
         await File(destPath).writeAsBytes(croppedBytes);
       } else {
         await File(originalPath).copy(destPath);

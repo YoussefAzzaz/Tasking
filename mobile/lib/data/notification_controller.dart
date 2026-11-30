@@ -21,6 +21,15 @@ import 'package:axis/data/habit_notification_service.dart';
 class NotificationController {
   static ReceivePort? _receivePort;
 
+  static bool _isFajrSnoozeOrFollowup(Map<String, String?>? payload) {
+    final type = payload?['type'];
+    final id = payload?['prayer_id'];
+    return type == 'fajr_awake_check' ||
+        type == 'fajr_snooze' ||
+        id == 'fajr_awake_check' ||
+        id == 'fajr_snooze';
+  }
+
   static void initializeIsolateReceivePort() {
     if (_receivePort != null) return;
 
@@ -54,11 +63,9 @@ class NotificationController {
         final channelKey = initialAction.channelKey;
         final payload = initialAction.payload;
 
-        // If cold opened from an adhan or fajr notification, check if already handled/dismissed today
         final prayerId = payload?['prayer_id'];
         final prayerName = payload?['prayer_name'] ?? '';
-        final isAwakeCheck = payload?['type'] == 'fajr_awake_check' ||
-            prayerId == 'fajr_awake_check';
+        final isAwakeCheck = _isFajrSnoozeOrFollowup(payload);
         final lookup = isAwakeCheck
             ? 'fajr'
             : ((prayerId != null && prayerId.isNotEmpty) ? prayerId : prayerName);
@@ -98,11 +105,13 @@ class NotificationController {
       FocusSessionService().startTimer();
     } else if (key == 'ACTION_STOP') {
       FocusSessionService().resetTimer();
+    } else if (key == 'SNOOZE_FAJR') {
+      unawaited(AdhanAlarmService().snoozeFajrAlarm());
+      AdhanFullScreenAlarm.dismissCurrent();
     } else if (key == 'WAKE_UP_CHALLENGE' || key == 'DISMISS_FAJR_ALARM') {
       AdhanAlarmService().triggerFajrWakeUpModal();
     } else if (channelKey != null && channelKey.startsWith('fajr_alarm_channel')) {
-      final isAwakeCheck = payload?['type'] == 'fajr_awake_check' ||
-          payload?['prayer_id'] == 'fajr_awake_check';
+      final isAwakeCheck = _isFajrSnoozeOrFollowup(payload);
       unawaited(() async {
         final alreadyCompleted = await AdhanAlarmService().isPrayerCompletedToday('fajr');
         final alreadyDismissed =
@@ -138,12 +147,12 @@ class NotificationController {
       AdhanFullScreenAlarm.dismissCurrent();
     } else if (key == 'SHOW_ADHAN' ||
         (channelKey != null && channelKey.startsWith('prayer_adhan_channel'))) {
-      // Root cause: previously defaulted missing prayer_name to 'Fajr' and unconditionally
-      // invoked BOTH bringToForegroundForAdhan() (which triggers onAdhanTrigger) and
-      // handleAdhanAction(), risking duplicate stacked Adhan screens or misrouting Isha.
+      // Root cause: previously invoked BOTH handleAdhanAction() and
+      // bringToForegroundForAdhan() even when the app was already open,
+      // posting a duplicate wakeup notification and re-firing onAdhanTrigger.
       final rawName = payload?['prayer_name'] ?? '';
       final rawId = payload?['prayer_id'];
-      final isAwakeCheck = payload?['type'] == 'fajr_awake_check' || rawId == 'fajr_awake_check';
+      final isAwakeCheck = _isFajrSnoozeOrFollowup(payload);
       final resolvedRaw = (rawId != null && rawId.isNotEmpty) ? rawId : rawName;
       if (resolvedRaw.trim().isEmpty && !isAwakeCheck) return;
 
@@ -178,11 +187,14 @@ class NotificationController {
           prayerTime: prayerTime,
           bypassDismissedCheck: isAwakeCheck,
         );
-        await AdhanAlarmService().bringToForegroundForAdhan(
-          prayerName: prayerName,
-          prayerId: isAwakeCheck ? 'fajr_awake_check' : prayerId,
-          prayerTime: prayerTime,
-        );
+        // Only invoke native foreground wakeup when the UI navigator is not mounted
+        if (rootNavigatorKey.currentContext == null) {
+          await AdhanAlarmService().bringToForegroundForAdhan(
+            prayerName: prayerName,
+            prayerId: isAwakeCheck ? 'fajr_snooze' : prayerId,
+            prayerTime: prayerTime,
+          );
+        }
       }());
     } else if (key == 'OPEN_HABITS' || channelKey == 'habit_reminder_channel') {
       try {
@@ -222,7 +234,9 @@ class NotificationController {
     } else {
       // Running in headless background isolate without main thread port
       try {
-        if (key == 'WAKE_UP_CHALLENGE' || key == 'DISMISS_FAJR_ALARM' || (channelKey != null && channelKey.startsWith('fajr_alarm_channel'))) {
+        if (key == 'SNOOZE_FAJR') {
+          await AdhanAlarmService().snoozeFajrAlarm();
+        } else if (key == 'WAKE_UP_CHALLENGE' || key == 'DISMISS_FAJR_ALARM' || (channelKey != null && channelKey.startsWith('fajr_alarm_channel'))) {
           await AdhanAlarmService().dismissAdhan(prayerName: 'Fajr', prayerId: 'fajr');
         } else if (key == 'DISMISS_ADHAN') {
           await AdhanAlarmService().dismissAdhan(
@@ -258,12 +272,8 @@ class NotificationController {
   @pragma("vm:entry-point")
   static Future<void> onNotificationDisplayedMethod(
       ReceivedNotification receivedNotification) async {
-    // Root-cause fix: `fajr_alarm_channel*` previously returned early here without
-    // foregrounding or launching AdhanFullScreenAlarm, causing Fajr to behave
-    // differently from Dhuhr/Asr/Maghrib/Isha. Route all 5 Adhan channels uniformly.
-    if (AdhanNotificationChannels.isAnyAdhanChannel(
-      receivedNotification.channelKey,
-    )) {
+    // Route all 5 Adhan channels uniformly to the full-screen overlay.
+    if (AdhanNotificationChannels.isAnyAdhanChannel(receivedNotification.channelKey)) {
       await _handleAdhanNotificationDisplayed(receivedNotification);
       return;
     }
@@ -309,8 +319,7 @@ class NotificationController {
       receivedNotification.channelKey,
     );
     final payload = receivedNotification.payload;
-    final isAwakeCheck = payload?['type'] == 'fajr_awake_check' ||
-        payload?['prayer_id'] == 'fajr_awake_check';
+    final isAwakeCheck = _isFajrSnoozeOrFollowup(payload);
     final prayerName = payload?['prayer_name'] ?? (isFajrChannel ? 'Fajr' : null);
     final prayerId = isAwakeCheck ? 'fajr' : payload?['prayer_id'];
     final prayerTime = payload?['prayer_time'];
@@ -362,19 +371,21 @@ class NotificationController {
   @pragma("vm:entry-point")
   static Future<void> onDismissActionReceivedMethod(
       ReceivedAction receivedAction) async {
-    // Decrement badge count when user swipes away a notification
     try {
       await AwesomeNotifications().decrementGlobalBadgeCounter();
     } catch (_) {}
-
-    // Handle swipe dismiss of notification
     final channelKey = receivedAction.channelKey;
-    if ((channelKey != null && channelKey.startsWith('prayer_adhan_channel')) ||
-        (channelKey != null && channelKey.startsWith('fajr_alarm_channel'))) {
+    if (AdhanNotificationChannels.isAnyAdhanChannel(channelKey)) {
       final payload = receivedAction.payload;
-      final prayerId = payload?['prayer_id'];
-      final prayerName = payload?['prayer_name'];
-      await AdhanAlarmService().dismissAdhan(prayerName: prayerName, prayerId: prayerId);
+      final sendPort = IsolateNameServer.lookupPortByName('notification_action_port');
+      if (sendPort != null) {
+        sendPort.send({'key': 'DISMISS_ADHAN', 'channelKey': channelKey, 'payload': payload});
+      } else {
+        await AdhanAlarmService().dismissAdhan(
+          prayerName: payload?['prayer_name'],
+          prayerId: payload?['prayer_id'],
+        );
+      }
     }
   }
 }

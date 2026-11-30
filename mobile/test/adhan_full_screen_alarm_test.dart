@@ -70,7 +70,6 @@ void main() {
         ),
       );
 
-      // Simulate duplicate concurrent triggers with inconsistent casing/ID
       AdhanFullScreenAlarm.show(
         savedContext,
         prayerName: 'isha',
@@ -88,14 +87,12 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
 
-      // Normalized to canonical 'Isha' with standard Dismiss & Mark as Prayed actions
       expect(find.byType(AdhanFullScreenAlarm), findsOneWidget);
       expect(find.text('Isha'), findsOneWidget);
       expect(find.text('07:45 PM'), findsOneWidget);
       expect(find.text('Dismiss Adhan'), findsOneWidget);
       expect(find.text('Mark as Prayed'), findsOneWidget);
 
-      // Single tap dismiss returns directly to Home Root (no second stacked Isha screen)
       await tester.tap(find.text('Dismiss Adhan'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
@@ -104,7 +101,53 @@ void main() {
       expect(find.text('Home Root'), findsOneWidget);
     });
 
-    testWidgets('Fajr Mark as Prayed requires solving FajrAlarmDialog challenge',
+    testWidgets(
+        'daytime Adhan screen disappears automatically when audio playback finishes',
+        (tester) async {
+      tester.view.physicalSize = const Size(1080, 2400);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() => tester.view.resetPhysicalSize());
+
+      late BuildContext savedContext;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Builder(
+            builder: (context) {
+              savedContext = context;
+              return const Scaffold(body: Center(child: Text('Active App Screen')));
+            },
+          ),
+        ),
+      );
+
+      AdhanFullScreenAlarm.show(
+        savedContext,
+        prayerName: 'Dhuhr',
+        prayerNameAr: 'الظهر',
+        prayerTime: '12:30 PM',
+        prayerId: 'dhuhr',
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.byType(AdhanFullScreenAlarm), findsOneWidget);
+
+      // Simulate native/player audio completion callback while user is in the app
+      AdhanAlarmService().onDismissOverlayRequested?.call();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+
+      expect(find.byType(AdhanFullScreenAlarm), findsNothing);
+      expect(find.text('Active App Screen'), findsOneWidget);
+      expect(AdhanAlarmService().isFullScreenAlarmShowing, isFalse);
+
+      // Calling dismissCurrent when no alarm is open must not pop user routes
+      AdhanFullScreenAlarm.dismissCurrent(savedContext);
+      await tester.pump();
+      expect(find.text('Active App Screen'), findsOneWidget);
+    });
+
+    testWidgets(
+        'Fajr offers gentle Quick Check, Snooze 5 min, and direct Mark as Prayed',
         (tester) async {
       tester.view.physicalSize = const Size(1080, 2400);
       tester.view.devicePixelRatio = 1.0;
@@ -132,21 +175,68 @@ void main() {
       await tester.pump(const Duration(milliseconds: 500));
 
       expect(find.text('Fajr'), findsOneWidget);
-      expect(find.text('Wake Up Challenge to Stop Alarm'), findsOneWidget);
+      expect(find.text("I'm Awake — Quick Check"), findsOneWidget);
+      expect(find.text('Snooze 5 min'), findsOneWidget);
       expect(find.text('Mark as Prayed'), findsOneWidget);
+      expect(find.byKey(const ValueKey('adhan_mute_sound_button')), findsOneWidget);
 
-      // Tapping Mark as Prayed opens the full FajrAlarmDialog (no 1-tap bypass)
+      // Opening Quick Check shows gentle 1-question dialog and can be closed back
+      await tester.tap(find.text("I'm Awake — Quick Check"));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.byType(FajrAlarmDialog), findsOneWidget);
+      expect(find.text('FAJR WAKE-UP CHECK'), findsOneWidget);
+
+      await tester.tap(find.byTooltip('Close'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.byType(FajrAlarmDialog), findsNothing);
+
+      // Snooze 5 min dismisses Fajr overlay immediately without trapping user
+      await tester.tap(find.byKey(const ValueKey('fajr_snooze_button')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+
+      expect(find.byType(AdhanFullScreenAlarm), findsNothing);
+      expect(find.text('Home Screen'), findsOneWidget);
+      expect(AdhanAlarmService().isFullScreenAlarmShowing, isFalse);
+    });
+
+    testWidgets('Fajr Mark as Prayed dismisses immediately without math gate',
+        (tester) async {
+      tester.view.physicalSize = const Size(1080, 2400);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() => tester.view.resetPhysicalSize());
+
+      late BuildContext savedContext;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Builder(
+            builder: (context) {
+              savedContext = context;
+              return const Scaffold(body: Center(child: Text('Today Root')));
+            },
+          ),
+        ),
+      );
+
+      AdhanFullScreenAlarm.show(
+        savedContext,
+        prayerName: 'Fajr',
+        prayerNameAr: 'الفجر',
+        prayerTime: '05:15 AM',
+        prayerId: 'fajr',
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+
       await tester.tap(find.text('Mark as Prayed'));
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pump(const Duration(milliseconds: 400));
 
-      expect(find.byType(FajrAlarmDialog), findsOneWidget);
-      expect(find.text('ROUND 1 OF 3'), findsOneWidget);
-
-      // Clean up active alarm state after test
-      AdhanFullScreenAlarm.dismissCurrent(savedContext);
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.byType(FajrAlarmDialog), findsNothing);
+      expect(find.byType(AdhanFullScreenAlarm), findsNothing);
+      expect(find.text('Today Root'), findsOneWidget);
     });
   });
 }

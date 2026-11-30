@@ -99,6 +99,13 @@ class AdhanKeepAliveService : Service() {
             prayerNameAr: String?,
             prayerTime: String?,
         ) {
+            // Root cause: late-arriving AlarmClock/notification wakeups could re-open
+            // the Adhan screen after the user already dismissed it today.
+            if (AdhanAlarmStore.isPrayerDismissedToday(context, prayerId, prayerName)) {
+                cancelWakeupNotification(context)
+                return
+            }
+
             val pm = context.getSystemService(Context.POWER_SERVICE) as? PowerManager
             val isScreenOn = pm?.isInteractive ?: false
 
@@ -109,6 +116,17 @@ class AdhanKeepAliveService : Service() {
                 prayerNameAr,
                 prayerTime,
             )
+
+            // Root cause: when MainActivity is already visible in foreground, posting
+            // WAKEUP_NOTIFICATION_ID with fullScreenIntent created a duplicate heads-up
+            // notification and second onNewIntent delivery while the user was in the app.
+            if (MainActivity.isInForeground && isScreenOn) {
+                AdhanAudioController.enforceMaxAlarmVolume(context)
+                try {
+                    context.startActivity(launchIntent)
+                } catch (_: Exception) {}
+                return
+            }
 
             val pendingFlags = PendingIntent.FLAG_UPDATE_CURRENT or
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) PendingIntent.FLAG_IMMUTABLE else 0

@@ -18,20 +18,17 @@ void main() {
   }
 
   testWidgets(
-      'FajrAlarmDialog enforces 3 arithmetic rounds plus hold confirmation with no bypass',
+      'FajrAlarmDialog completes cleanly after 1 gentle arithmetic question',
       (tester) async {
     bool dismissed = false;
     final seededEngine = FajrChallengeEngine(random: Random(42));
-    final r0 = seededEngine.generateProblem(roundIndex: 0);
-    final r1 = seededEngine.generateProblem(roundIndex: 1);
-    final r2 = seededEngine.generateProblem(roundIndex: 2);
+    final problem = seededEngine.generateProblem();
 
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
           body: FajrAlarmDialog(
             random: Random(42),
-            holdDuration: const Duration(milliseconds: 200),
             onAlarmDismissed: () => dismissed = true,
           ),
         ),
@@ -39,75 +36,47 @@ void main() {
     );
     await tester.pump(const Duration(milliseconds: 100));
 
-    expect(find.text('FAJR WAKE-UP MISSION'), findsOneWidget);
-    expect(find.text('ROUND 1 OF 3'), findsOneWidget);
-    expect(find.text(r0.expression), findsOneWidget);
-    // No 1-tap Stop Alarm bypass button exists
-    expect(find.byKey(const ValueKey('stop_fajr_alarm_button')), findsNothing);
+    expect(find.text('FAJR WAKE-UP CHECK'), findsOneWidget);
+    expect(find.text(problem.expression), findsOneWidget);
 
-    // Solve Round 1
-    await enterDigitsAndSubmit(tester, '${r0.expectedAnswer}');
-    expect(find.text('ROUND 2 OF 3'), findsOneWidget);
-    expect(find.text(r1.expression), findsOneWidget);
+    // Wrong answer clears input gently without resetting/regenerating the problem
+    await enterDigitsAndSubmit(tester, '9999');
+    expect(find.text('Not quite — try again'), findsOneWidget);
+    expect(find.text(problem.expression), findsOneWidget);
     expect(dismissed, isFalse);
 
-    // Solve Round 2
-    await enterDigitsAndSubmit(tester, '${r1.expectedAnswer}');
-    expect(find.text('ROUND 3 OF 3'), findsOneWidget);
-    expect(find.text(r2.expression), findsOneWidget);
-    expect(dismissed, isFalse);
-
-    // Solve Round 3 -> transitions to Final Hold stage
-    await enterDigitsAndSubmit(tester, '${r2.expectedAnswer}');
-    expect(find.byKey(const ValueKey('fajr_awake_hold_button')), findsOneWidget);
-    expect(dismissed, isFalse);
-
-    // Releasing too early must NOT dismiss
-    final holdFinder = find.byKey(const ValueKey('fajr_awake_hold_button'));
-    final gestureShort = await tester.startGesture(tester.getCenter(holdFinder));
-    await tester.pump(const Duration(milliseconds: 60));
-    await gestureShort.up();
-    await tester.pump();
-    expect(find.textContaining('Released too early'), findsOneWidget);
-    expect(dismissed, isFalse);
-
-    // Holding continuously for full duration completes mission
-    final gestureFull = await tester.startGesture(tester.getCenter(holdFinder));
-    await tester.pump(const Duration(milliseconds: 300));
-    await gestureFull.up();
-    await tester.pump(const Duration(milliseconds: 1000));
+    // Correct answer stops the alarm after brief confirmation
+    await enterDigitsAndSubmit(tester, '${problem.expectedAnswer}');
+    expect(find.text('Good morning! Fajr alarm stopped.'), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 600));
     expect(dismissed, isTrue);
   });
 
-  testWidgets('FajrAlarmDialog resets to Round 1 after 2 consecutive wrong answers',
+  testWidgets('FajrAlarmDialog offers Snooze 5 min for breathing room',
       (tester) async {
-    final seededEngine = FajrChallengeEngine(random: Random(7));
-    final r0 = seededEngine.generateProblem(roundIndex: 0);
+    bool snoozed = false;
+    bool dismissed = false;
 
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
           body: FajrAlarmDialog(
             random: Random(7),
-            onAlarmDismissed: () {},
+            onAlarmDismissed: () => dismissed = true,
+            onSnooze: () => snoozed = true,
           ),
         ),
       ),
     );
     await tester.pump(const Duration(milliseconds: 100));
 
-    // Advance to Round 2
-    await enterDigitsAndSubmit(tester, '${r0.expectedAnswer}');
-    expect(find.text('ROUND 2 OF 3'), findsOneWidget);
+    final snoozeBtn = find.byKey(const ValueKey('fajr_dialog_snooze_button'));
+    expect(snoozeBtn, findsOneWidget);
+    await tester.ensureVisible(snoozeBtn);
+    await tester.tap(snoozeBtn);
+    await tester.pump();
 
-    // Miss #1 on Round 2 stays on Round 2 with a fresh problem
-    await enterDigitsAndSubmit(tester, '9999');
-    expect(find.text('ROUND 2 OF 3'), findsOneWidget);
-    expect(find.textContaining('Incorrect!'), findsOneWidget);
-
-    // Miss #2 resets back to Round 1
-    await enterDigitsAndSubmit(tester, '9999');
-    expect(find.text('ROUND 1 OF 3'), findsOneWidget);
-    expect(find.textContaining('2 misses in a row'), findsOneWidget);
+    expect(snoozed, isTrue);
+    expect(dismissed, isFalse);
   });
 }
