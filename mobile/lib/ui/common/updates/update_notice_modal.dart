@@ -454,6 +454,57 @@ class _UpdateNoticeModalState extends State<UpdateNoticeModal> {
       );
     }
 
+    if (progress.status == UpdateDownloadStatus.installing) {
+      return Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        decoration: BoxDecoration(
+          color: AxisColors.secondary.withValues(alpha: 0.12),
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(color: AxisColors.secondary.withValues(alpha: 0.35)),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Row(
+              children: [
+                const SizedBox(
+                  width: 14,
+                  height: 14,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: AxisColors.secondary,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    isAr
+                        ? 'جاري استخراج التحديث وتثبيته وإعادة التشغيل تلقائياً...'
+                        : 'Extracting & applying update — app will restart automatically...',
+                    style: AxisFonts.spaceGrotesk(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.bold,
+                      color: AxisColors.secondarySoft,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(4),
+              child: const LinearProgressIndicator(
+                minHeight: 5,
+                backgroundColor: AxisColors.surfaceHigh,
+                valueColor: AlwaysStoppedAnimation<Color>(AxisColors.secondary),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
     if (progress.status == UpdateDownloadStatus.completed) {
       return Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
@@ -545,8 +596,11 @@ class _UpdateNoticeModalState extends State<UpdateNoticeModal> {
     UpdateInfo info,
     UpdateDownloadProgress progress,
   ) {
-    final showBrowser = progress.status != UpdateDownloadStatus.completed;
-    final showDismiss = !info.isMandatory && progress.status != UpdateDownloadStatus.downloading;
+    final isBusy = progress.status == UpdateDownloadStatus.downloading ||
+        progress.status == UpdateDownloadStatus.installing;
+    final showBrowser = progress.status != UpdateDownloadStatus.completed &&
+        progress.status != UpdateDownloadStatus.installing;
+    final showDismiss = !info.isMandatory && !isBusy;
 
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 6, 16, 16),
@@ -565,9 +619,9 @@ class _UpdateNoticeModalState extends State<UpdateNoticeModal> {
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
               ),
-              icon: const Icon(Icons.install_mobile_rounded, size: 17),
+              icon: const Icon(Icons.system_update_alt_rounded, size: 17),
               label: Text(
-                isAr ? 'تثبيت التحديث' : 'INSTALL NOW',
+                isAr ? 'تثبيت وإعادة التشغيل' : 'INSTALL & RESTART',
                 style: AxisFonts.spaceGrotesk(
                   fontSize: 12.5,
                   fontWeight: FontWeight.w800,
@@ -575,7 +629,7 @@ class _UpdateNoticeModalState extends State<UpdateNoticeModal> {
                 ),
               ),
             )
-          else if (progress.status != UpdateDownloadStatus.downloading)
+          else if (!isBusy)
             ElevatedButton.icon(
               key: const ValueKey('update_modal_download_button'),
               onPressed: _startDownload,

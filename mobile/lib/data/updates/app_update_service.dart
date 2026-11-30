@@ -11,11 +11,13 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:axis/domain/update_checker.dart';
+import 'package:axis/data/updates/desktop_self_updater.dart';
 
 enum UpdateDownloadStatus {
   idle,
   checking,
   downloading,
+  installing,
   completed,
   failed,
 }
@@ -61,8 +63,10 @@ class UpdateDownloadProgress {
 class AppUpdateService {
   AppUpdateService._internal({
     http.Client? httpClient,
+    DesktopSelfUpdater? desktopSelfUpdater,
     this.githubRepo = 'YoussefAzzaz/Tasking',
-  }) : _customHttpClient = httpClient;
+  })  : _customHttpClient = httpClient,
+        _desktopSelfUpdater = desktopSelfUpdater ?? DesktopSelfUpdater();
 
   static final AppUpdateService _instance = AppUpdateService._internal();
   static const MethodChannel _updaterChannel = MethodChannel('com.axis.axis/updater');
@@ -70,11 +74,13 @@ class AppUpdateService {
 
   factory AppUpdateService({
     http.Client? httpClient,
+    DesktopSelfUpdater? desktopSelfUpdater,
     String githubRepo = 'YoussefAzzaz/Tasking',
   }) {
-    if (httpClient != null) {
+    if (httpClient != null || desktopSelfUpdater != null) {
       return AppUpdateService._internal(
         httpClient: httpClient,
+        desktopSelfUpdater: desktopSelfUpdater,
         githubRepo: githubRepo,
       );
     }
@@ -82,6 +88,7 @@ class AppUpdateService {
   }
 
   final http.Client? _customHttpClient;
+  final DesktopSelfUpdater _desktopSelfUpdater;
   final String githubRepo;
 
   final ValueNotifier<UpdateInfo?> availableUpdateNotifier =
@@ -645,17 +652,16 @@ class AppUpdateService {
         debugPrint('[AppUpdateService] OpenFilex Android result: ${result.type} - ${result.message}');
         return result.type == ResultType.done;
       } else if (Platform.isLinux) {
-        // On Linux, if it is a tarball or AppImage:
         if (filePath.endsWith('.AppImage')) {
           await Process.run('chmod', ['+x', filePath]);
-          await Process.start(filePath, []);
+          await Process.start(filePath, [], mode: ProcessStartMode.detached);
           return true;
-        } else {
-          // Open directory or trigger default handler
-          final result = await OpenFilex.open(filePath);
-          return result.type == ResultType.done;
         }
+        return await _installDesktopArchiveOrFallback(filePath);
       } else if (Platform.isWindows) {
+        if (filePath.toLowerCase().endsWith('.zip')) {
+          return await _installDesktopArchiveOrFallback(filePath);
+        }
         final result = await OpenFilex.open(filePath);
         return result.type == ResultType.done;
       } else {
@@ -665,6 +671,34 @@ class AppUpdateService {
     } catch (e) {
       debugPrint('[AppUpdateService] Error launching installer: $e');
       return false;
+    }
+  }
+
+  Future<bool> _installDesktopArchiveOrFallback(String filePath) async {
+    final prev = downloadProgressNotifier.value;
+    downloadProgressNotifier.value = prev.copyWith(
+      status: UpdateDownloadStatus.installing,
+      savedFilePath: filePath,
+    );
+
+    final result = await _desktopSelfUpdater.applyUpdate(filePath);
+    switch (result.outcome) {
+      case DesktopSelfUpdateOutcome.scheduledRestart:
+        return true;
+      case DesktopSelfUpdateOutcome.fallbackToManual:
+        downloadProgressNotifier.value = prev.copyWith(
+          status: UpdateDownloadStatus.completed,
+          savedFilePath: filePath,
+        );
+        final opened = await OpenFilex.open(filePath);
+        return opened.type == ResultType.done;
+      case DesktopSelfUpdateOutcome.failed:
+        downloadProgressNotifier.value = prev.copyWith(
+          status: UpdateDownloadStatus.failed,
+          error: result.error ?? 'Automatic desktop update failed.',
+          savedFilePath: filePath,
+        );
+        return false;
     }
   }
 

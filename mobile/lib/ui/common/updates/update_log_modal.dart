@@ -70,6 +70,12 @@ class UpdateLogModal extends StatelessWidget {
             descAr: 'توسيع المسافات بين الساعات في تقويم الجوال مع خيارات تكبير 1x/1.5x/2x وعرض المهام المتداخلة جنباً إلى جنب في وقتها الدقيق، وإزالة أزرار المشاركة والتعديل المكررة أعلى معاينة المهمة.',
           ),
           _UpdateItem(
+            titleEn: 'Automatic Desktop Self-Update & Relaunch (Linux & Windows)',
+            titleAr: 'تحديث تلقائي وإعادة تشغيل لنسخة سطح المكتب (لينكس وويندوز)',
+            descEn: 'Linux (.tar.gz) and Windows (.zip) updates now automatically verify, extract, swap the app bundle with rollback protection, and relaunch AXIS with zero manual extraction.',
+            descAr: 'أصبحت تحديثات لينكس وويندوز تستخرج الحزمة وتتحقق منها وتثبتها تلقائياً مع حماية الاسترجاع وإعادة تشغيل التطبيق دون الحاجة لفك الضغط يدوياً.',
+          ),
+          _UpdateItem(
             titleEn: 'Max-Volume Native Adhan, Multi-Stage Fajr Challenge & Consistency Polish',
             titleAr: 'أذان بأعلى صوت، تحدي فجر متعدد المراحل، وتحسينات الاستمرارية',
             descEn: 'Added native Android USAGE_ALARM audio playback with volume watchdog and loudness boost, fixed Arabic locale PM prayer parsing, upgraded Fajr dismissal to a 3-round math + 4-second hold protocol with awake follow-up, and refined Streak labels to Consistency.',
